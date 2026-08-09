@@ -1,0 +1,59 @@
+name: 示例三面周回（必须按账号和关卡校准）
+quest:
+  id: example-free-quest
+  name: 示例周回本
+  waves:
+    - class_name: saber
+      hp: [30000, 30000, 30000]
+    - class_name: lancer
+      hp: [45000, 45000, 45000]
+    - class_name: caster
+      hp: [100000, 150000, 250000]
+templates:
+  battle_command: battle_command
+  story_skip: story_skip
+  story_skip_confirm: story_skip_confirm
+  result_next: result_next
+  repeat_quest: repeat_quest
+entry_steps:
+  # 先手动进入关卡确认页附近；模板名称须与 assets/templates/<name>.png 对应。
+  - action: tap_template
+    template: quest_start
+    timeout: 12
+  - action: wait_template
+    template: support_list
+    timeout: 15
+  - action: tap_template
+    template: preferred_support
+    timeout: 8
+  - action: tap_template
+    template: support_confirm
+    timeout: 8
+turns:
+  - wave: 1
+    actions:
+      - type: skill
+        owner: 0
+        slot: 0
+      - type: attack
+        noble_phantasms: [0]
+        cards: {mode: buster, count: 2}
+  - wave: 2
+    actions:
+      - type: skill
+        owner: 1
+        slot: 0
+      - type: attack
+        noble_phantasms: [1]
+        cards: {mode: buster, count: 2}
+  - wave: 3
+    actions:
+      - type: skill
+        owner: 2
+        slot: 0
+      - type: attack
+        noble_phantasms: [2]
+        cards: {mode: buster, count: 2}
+completion:
+  repeat: false
+  max_runs: 1

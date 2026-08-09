@@ -1,0 +1,41 @@
+{
+  "servants": [
+    {
+      "id": "example_aoe_archer",
+      "name": "示例全体弓阶",
+      "class_name": "archer",
+      "attack": 12000,
+      "noble_phantasm_multiplier": 6.0,
+      "np_charge": 100,
+      "starting_np": 0,
+      "aoe": true,
+      "buffs": {"attack": 2.90, "card": 0.50, "np_damage": 0.50, "special": 0.0},
+      "tags": ["farmer"],
+      "notes": "演示用的是吃满己方与助战增益后的有效倍率；请换成账号实际面板、宝具等级、技能与礼装。"
+    },
+    {
+      "id": "example_aoe_saber",
+      "name": "示例全体剑阶",
+      "class_name": "saber",
+      "attack": 11800,
+      "noble_phantasm_multiplier": 6.0,
+      "np_charge": 100,
+      "starting_np": 0,
+      "aoe": true,
+      "buffs": {"attack": 1.60, "card": 0.50, "np_damage": 0.50, "special": 0.0},
+      "tags": ["farmer"]
+    },
+    {
+      "id": "example_aoe_rider",
+      "name": "示例全体骑阶",
+      "class_name": "rider",
+      "attack": 12100,
+      "noble_phantasm_multiplier": 6.0,
+      "np_charge": 100,
+      "starting_np": 0,
+      "aoe": true,
+      "buffs": {"attack": 2.90, "card": 0.50, "np_damage": 0.50, "special": 0.0},
+      "tags": ["farmer"]
+    }
+  ]
+}

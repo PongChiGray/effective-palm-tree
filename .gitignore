@@ -50,6 +50,10 @@ logs/
 .nyc_output/
 playwright-report/
 test-results/
+.fgo-assistant/
+captures/
+assets/captures/
+profiles/*.local.*
 
 # IDE and editor settings
 .idea/
@@ -68,4 +72,3 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-
