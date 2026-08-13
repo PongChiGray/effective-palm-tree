@@ -1,0 +1,33 @@
+@name FGA 风格三面周回示例
+@runs 1
+@max_steps 200
+@max_runtime 1800
+
+# 命令位置全部从 1 开始。脚本不会自行启用真实点击。
+# wait/tap 后填写 assets/templates 中的模板文件名（不含扩展名）。
+# 全局规则：永远不点击 FGO 的“自动编成”，请预先手动保存所需编队。
+
+wait support_list timeout=15
+# castoria_any_ce 只限制从者，未填写的礼装、技能与好友条件均忽略。
+support castoria_any_ce
+wait party_confirm timeout=10
+tap quest_start timeout=8
+wait battle_command timeout=30
+
+wave 1
+skill 1.a
+skill 2.b target=1
+attack np=1 cards=buster preferred=B,A
+
+wave 2
+skill 2.c choice=2 target=1
+attack np=2 cards=arts preferred=A,B
+
+wave 3
+master 1 target=3
+attack np=3 cards=buster
+
+# 本录像依次出现羁绊结算和御主经验结算，两个页面都在提示后点击。
+tap result_next timeout=90
+wait result_master timeout=20
+finish result=result_next result_timeout=30

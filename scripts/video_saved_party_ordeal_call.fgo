@@ -1,0 +1,24 @@
+@name 录像存档：已保存高配队伍起手（Ordeal Call）
+@runs 1
+@max_steps 40
+@max_runtime 600
+
+# 来源：Lawnchair(4).mp4，1600x900 MuMu 实机录像。
+# 已核实流程：关卡节点 -> 助战选择 -> 队伍确认 -> 开始任务 -> 战斗指令。
+# 队伍确认画面来自用户手动保存的队伍；本脚本永远不点击“自动编成”。
+# 录像战斗前排可见标签为：阿尔托莉雅 / 埃列什基伽勒 / 阿尔托莉雅。
+# 这是账号与关卡相关的高配样本，不是“任何关卡均可稳定通过”的承诺。
+
+# preferred_support 是从该录像提取的目标助战视觉模板。模板失配时立即停止。
+wait support_list timeout=20
+tap preferred_support timeout=15
+wait party_confirm timeout=15
+tap quest_start timeout=12
+wait battle_command timeout=45
+
+# 录像确认第一面进入指令界面后有盟方目标选择和技能动画；
+# 但压缩录像不能安全证明每一个技能槽、目标和每轮卡序。
+# 在此检查点由具体关卡脚本接管，避免把错误的录像推断发送到 ADB。
+wave 1
+checkpoint video_party_battle_ready
+pause 录像高配队伍已入战；请按当前关卡、NP、敌方机制和实机画面选择后续战斗脚本。

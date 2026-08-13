@@ -1,0 +1,26 @@
+# 这是 1600×900 横屏的起始布局，不是跨设备通用坐标。
+# 首次真实选择前，必须用当前 MuMu 国服助战页截图校准每个矩形。
+support_layout:
+  page_template: support_list
+  refresh_template: support_refresh
+  refresh_confirm_template:
+  class_template_prefix: support_class_
+  settle_seconds: 1.0
+
+  # 整个可见助战列表；每行等高切分。
+  list_area: [0.070, 0.205, 0.855, 0.665]
+  visible_rows: 3
+
+  # 以下矩形均相对于“单行助战”而不是整张屏幕。
+  servant_icon: [0.015, 0.055, 0.120, 0.860]
+  craft_essence_icon: [0.430, 0.060, 0.105, 0.850]
+  skill_crops:
+    - [0.205, 0.660, 0.035, 0.180]
+    - [0.250, 0.660, 0.035, 0.180]
+    - [0.295, 0.660, 0.035, 0.180]
+  friend_marker: [0.605, 0.055, 0.060, 0.220]
+  friend_name: [0.600, 0.270, 0.250, 0.230]
+  mlb_marker: [0.505, 0.665, 0.055, 0.190]
+
+  # 点击单行内左侧安全区域，避开详情按钮和自动编成。
+  selection_point: [0.155, 0.500]

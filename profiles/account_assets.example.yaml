@@ -1,0 +1,208 @@
+schema_version: 1
+resolution: [1600, 900]
+
+# 这些坐标是 1600×900 的起始布局，必须用当前国服实机截图复核后复制为
+# profiles/account_assets.local.yaml。每个阶段先识别 screen_template，未校准时不会滚动。
+stages:
+  - id: servants
+    label: 从者一览
+    kind: servant
+    instructions: 按从者编号升序、取消筛选并回到列表顶部；列表卡片需显示等级。
+    screen_template: servant_inventory
+    pages: 80
+    grid: [0.055, 0.170, 0.890, 0.700]
+    columns: 5
+    rows: 3
+    fields:
+      identity: {kind: icon, rect: [0.08, 0.04, 0.84, 0.66], catalog: assets/servant_catalog}
+      level: {kind: number, rect: [0.54, 0.70, 0.38, 0.14]}
+    expected_fields: [identity, level]
+    identity_field: identity
+
+  - id: servant_status
+    label: 从者详情·状态
+    kind: servant
+    instructions: 打开一名常用从者的状态详情，完整显示头像、等级和宝具等级。
+    screen_template: servant_status_details
+    pages: 1
+    grid: [0.000, 0.000, 1.000, 1.000]
+    columns: 1
+    rows: 1
+    fields:
+      identity: {kind: icon, rect: [0.055, 0.155, 0.220, 0.390], catalog: assets/servant_catalog}
+      level: {kind: number, rect: [0.335, 0.205, 0.090, 0.050]}
+      np_level: {kind: number, rect: [0.715, 0.555, 0.060, 0.050]}
+    expected_fields: [identity, level, np_level]
+    identity_field: identity
+
+  - id: servant_battle_style
+    label: 从者详情·战斗形象
+    kind: servant
+    instructions: 打开常用从者的战斗形象设置页，只读取当前选中的形象；不要在采集时切换。
+    screen_template: servant_battle_style
+    pages: 1
+    grid: [0.000, 0.000, 1.000, 1.000]
+    columns: 1
+    rows: 1
+    fields:
+      identity: {kind: icon, rect: [0.055, 0.155, 0.220, 0.390], catalog: assets/servant_catalog}
+      battle_style: {kind: icon, rect: [0.355, 0.245, 0.570, 0.420], catalog: assets/battle_style_catalog}
+    expected_fields: [identity, battle_style]
+    identity_field: identity
+
+  - id: servant_skills
+    label: 从者详情·保有技能
+    kind: servant
+    instructions: 打开同一名从者的技能页，确保三个保有技能等级均可见。
+    screen_template: servant_skill_details
+    pages: 1
+    grid: [0.000, 0.000, 1.000, 1.000]
+    columns: 1
+    rows: 1
+    fields:
+      identity: {kind: icon, rect: [0.055, 0.155, 0.220, 0.390], catalog: assets/servant_catalog}
+      skill_1: {kind: number, rect: [0.395, 0.340, 0.050, 0.050]}
+      skill_2: {kind: number, rect: [0.595, 0.340, 0.050, 0.050]}
+      skill_3: {kind: number, rect: [0.795, 0.340, 0.050, 0.050]}
+    expected_fields: [identity, skill_1, skill_2, skill_3]
+    identity_field: identity
+
+  - id: servant_append
+    label: 从者详情·追加技能
+    kind: servant
+    instructions: 打开同一名从者的追加技能页，确保追加技能1～5均可见；若页面需横向滚动，请为当前客户端另建校准阶段。
+    screen_template: servant_append_details
+    pages: 1
+    grid: [0.000, 0.000, 1.000, 1.000]
+    columns: 1
+    rows: 1
+    fields:
+      identity: {kind: icon, rect: [0.055, 0.155, 0.220, 0.390], catalog: assets/servant_catalog}
+      append_1: {kind: number, rect: [0.195, 0.615, 0.050, 0.050]}
+      append_2: {kind: number, rect: [0.345, 0.615, 0.050, 0.050]}
+      append_3: {kind: number, rect: [0.495, 0.615, 0.050, 0.050]}
+      append_4: {kind: number, rect: [0.645, 0.615, 0.050, 0.050]}
+      append_5: {kind: number, rect: [0.795, 0.615, 0.050, 0.050]}
+    expected_fields: [identity, append_1, append_2, append_3, append_4, append_5]
+    identity_field: identity
+
+  - id: craft_essences
+    label: 概念礼装一览
+    kind: craft_essence
+    instructions: 进入 MENU→强化→概念礼装强化&进化→选择礼装，按编号升序、取消筛选并回到顶部。仅完整卡片会被采集；右上角“当前/上限”等级不能可靠读出时会留待确认。
+    screen_template: craft_essence_inventory
+    pages: 80
+    grid: [0.055, 0.170, 0.890, 0.700]
+    columns: 5
+    rows: 3
+    fields:
+      identity: {kind: icon, rect: [0.08, 0.04, 0.84, 0.66], catalog: assets\craft_essence_catalog}
+      # FGO 概念礼装卡片右上角的“等级 65/80”。读取成字符串 65/80，绝不把它当成单个数字。
+      level: {kind: level_pair, rect: [0.290, 0.050, 0.650, 0.180]}
+    expected_fields: [identity, level]
+    identity_field: identity
+
+  - id: mystic_codes
+    label: 御主礼装一览
+    kind: mystic_code
+    instructions: 打开御主礼装列表并回到顶部，确保每项名称图标和等级可见。
+    screen_template: mystic_code_inventory
+    # 0 in the UI uses this bound; repeated screens end the scan early.
+    pages: 80
+    grid: [0.080, 0.170, 0.840, 0.700]
+    columns: 3
+    rows: 2
+    fields:
+      identity: {kind: icon, rect: [0.08, 0.06, 0.84, 0.70], catalog: assets\mystic_code_catalog}
+      level: {kind: number, rect: [0.54, 0.78, 0.35, 0.13]}
+    expected_fields: [identity, level]
+    identity_field: identity
+
+  - id: command_codes
+    label: 指令纹章一览
+    kind: command_code
+    instructions: 打开指令纹章持有列表，按编号升序、取消筛选并回到顶部；只读数量，不进行刻印或分离。
+    screen_template: command_code_inventory
+    pages: 1
+    grid: [0.055, 0.170, 0.890, 0.700]
+    columns: 5
+    rows: 3
+    fields:
+      identity: {kind: icon, rect: [0.08, 0.04, 0.84, 0.66], catalog: assets/command_code_catalog}
+      quantity: {kind: number, rect: [0.56, 0.72, 0.32, 0.14]}
+    expected_fields: [identity, quantity]
+    identity_field: identity
+
+  - id: command_code_loadout
+    label: 从者逐卡指令纹章
+    kind: command_code_loadout
+    instructions: 打开一名常用从者的指令卡强化/刻印页，完整显示五张普通指令卡；扫描器只读，不点击刻印、分离或强化。
+    screen_template: command_code_loadout
+    pages: 1
+    grid: [0.000, 0.000, 1.000, 1.000]
+    columns: 1
+    rows: 1
+    fields:
+      servant: {kind: icon, rect: [0.045, 0.120, 0.180, 0.330], catalog: assets/servant_catalog}
+      card_type_1: {kind: icon, rect: [0.255, 0.235, 0.070, 0.095], catalog: assets/card_type_catalog}
+      card_type_2: {kind: icon, rect: [0.385, 0.235, 0.070, 0.095], catalog: assets/card_type_catalog}
+      card_type_3: {kind: icon, rect: [0.515, 0.235, 0.070, 0.095], catalog: assets/card_type_catalog}
+      card_type_4: {kind: icon, rect: [0.645, 0.235, 0.070, 0.095], catalog: assets/card_type_catalog}
+      card_type_5: {kind: icon, rect: [0.775, 0.235, 0.070, 0.095], catalog: assets/card_type_catalog}
+      command_code_1: {kind: icon, rect: [0.240, 0.365, 0.100, 0.190], catalog: assets/command_code_catalog}
+      command_code_2: {kind: icon, rect: [0.370, 0.365, 0.100, 0.190], catalog: assets/command_code_catalog}
+      command_code_3: {kind: icon, rect: [0.500, 0.365, 0.100, 0.190], catalog: assets/command_code_catalog}
+      command_code_4: {kind: icon, rect: [0.630, 0.365, 0.100, 0.190], catalog: assets/command_code_catalog}
+      command_code_5: {kind: icon, rect: [0.760, 0.365, 0.100, 0.190], catalog: assets/command_code_catalog}
+    expected_fields:
+      - servant
+      - card_type_1
+      - card_type_2
+      - card_type_3
+      - card_type_4
+      - card_type_5
+      - command_code_1
+      - command_code_2
+      - command_code_3
+      - command_code_4
+      - command_code_5
+    identity_field: servant
+
+  - id: saved_parties
+    label: 已保存的手动队伍
+    kind: party
+    instructions: 打开一个已由用户手动保存的队伍；扫描器只读截图，不修改成员。
+    screen_template: saved_party_screen
+    pages: 1
+    grid: [0.000, 0.000, 1.000, 1.000]
+    columns: 1
+    rows: 1
+    identity_field: null
+    fields:
+      servant_1: {kind: icon, rect: [0.080, 0.220, 0.105, 0.235], catalog: assets/servant_catalog}
+      servant_2: {kind: icon, rect: [0.205, 0.220, 0.105, 0.235], catalog: assets/servant_catalog}
+      servant_3: {kind: icon, rect: [0.330, 0.220, 0.105, 0.235], catalog: assets/servant_catalog}
+      servant_4: {kind: icon, rect: [0.545, 0.220, 0.105, 0.235], catalog: assets/servant_catalog}
+      servant_5: {kind: icon, rect: [0.670, 0.220, 0.105, 0.235], catalog: assets/servant_catalog}
+      servant_6: {kind: icon, rect: [0.795, 0.220, 0.105, 0.235], catalog: assets/servant_catalog}
+      craft_essence_1: {kind: icon, rect: [0.095, 0.480, 0.075, 0.170], catalog: assets\craft_essence_catalog}
+      craft_essence_2: {kind: icon, rect: [0.220, 0.480, 0.075, 0.170], catalog: assets\craft_essence_catalog}
+      craft_essence_3: {kind: icon, rect: [0.345, 0.480, 0.075, 0.170], catalog: assets\craft_essence_catalog}
+      craft_essence_4: {kind: icon, rect: [0.560, 0.480, 0.075, 0.170], catalog: assets\craft_essence_catalog}
+      craft_essence_5: {kind: icon, rect: [0.685, 0.480, 0.075, 0.170], catalog: assets\craft_essence_catalog}
+      craft_essence_6: {kind: icon, rect: [0.810, 0.480, 0.075, 0.170], catalog: assets\craft_essence_catalog}
+      mystic_code: {kind: icon, rect: [0.720, 0.700, 0.190, 0.180], catalog: assets\mystic_code_catalog}
+    expected_fields:
+      - servant_1
+      - servant_2
+      - servant_3
+      - servant_4
+      - servant_5
+      - servant_6
+      - craft_essence_1
+      - craft_essence_2
+      - craft_essence_3
+      - craft_essence_4
+      - craft_essence_5
+      - craft_essence_6
+      - mystic_code

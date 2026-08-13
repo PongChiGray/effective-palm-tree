@@ -1,0 +1,28 @@
+# 先从 Mooncell 确认每个选项实际对应的敌方配置，再填写本文件。
+# 自动程序绝不根据选项文案猜测敌人；缺少已核实的 wave 数据会拒绝替你选择。
+options:
+  - id: route_a
+    label: 选项 A（替换为实际文案）
+    mooncell_page: 某主线/关卡配置
+    notes: 仅在已确认此选项会进入该战斗配置后启用。
+    quest:
+      id: route-a
+      name: 分支 A
+      waves:
+        - class_name: saber
+          hp: [30000, 30000, 30000]
+        - class_name: lancer
+          hp: [50000, 50000, 50000]
+        - class_name: caster
+          hp: [150000]
+  - id: route_b
+    label: 选项 B（替换为实际文案）
+    mooncell_page: 某主线/关卡配置
+    quest:
+      id: route-b
+      name: 分支 B
+      waves:
+        - class_name: rider
+          hp: [60000, 60000, 60000]
+        - class_name: assassin
+          hp: [180000]

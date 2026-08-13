@@ -1,0 +1,45 @@
+schema_version: 1
+
+# 外部素材只能提供语义或候选画面。未经本地验证，不得复制到 assets/templates 并启用点击。
+sources:
+  - id: mooncell_status_catalog
+    kind: semantic_icon_catalog
+    url: https://fgo.wiki/w/状态一览
+    usage: reference_only
+    covers: [enemy_invincible, enemy_evade, enemy_guts, party_skill_seal, party_np_seal]
+    notes: 图标及说明用于建立“图片代表什么状态”的映射；Mooncell 页面以日服进度为准。
+
+  - id: mooncell_skill_icons
+    kind: semantic_icon_catalog
+    url: https://fgo.wiki/w/技能图标
+    usage: reference_only
+    covers: [invincible, evade, guts, sure_hit, ignore_invincible, seal]
+    notes: 用于补充状态/技能图标候选，不能证明国服当前战斗画面的尺寸和位置。
+
+  - id: bilibili_cn_olgamarie_1
+    kind: cn_gameplay_video
+    url: https://www.bilibili.com/video/BV1akpgeeE8G/
+    usage: visual_validation_only
+    covers: [enemy_evade, break_bar, battle_command]
+    notes: 视频简介明确包含“三回合回避”实战层；只记录出处和候选时间段，不下载或再发布整段视频。
+
+  - id: bilibili_maruko_olgamarie
+    kind: strategy_video
+    url: https://www.bilibili.com/video/BV1Dr421c7LN/
+    usage: strategy_and_visual_validation
+    covers: [break_trigger, high_difficulty_battle]
+    notes: 打法仅作候选；账号练度和国服版本必须重新校验。
+
+  - id: bilibili_quilt_advanced_quests
+    kind: strategy_video
+    url: https://www.bilibili.com/video/BV1vh4y1L7ML/
+    usage: strategy_and_visual_validation
+    covers: [quest_gimmick, buff_debuff, battle_command]
+    notes: 视频画面可帮助定位机制，但不能单独产生硬规则。
+
+promotion_rules:
+  - Mooncell 图片只能写入 .fgo-assistant/mechanics-reference。
+  - Bilibili 画面默认只登记 URL、机制和时间点，不提交整段视频。
+  - 候选图必须在国服实际战斗截图上通过正样本和负样本测试。
+  - 最终实机模板必须绑定分辨率、游戏版本、区域和阈值。
+  - 任何模板晋升都不能绕过“从不使用 FGO 自动编队”规则。

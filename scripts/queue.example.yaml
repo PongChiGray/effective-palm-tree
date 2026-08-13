@@ -1,0 +1,13 @@
+schema_version: 1
+name: 养成材料跨关卡任务示例
+safety:
+  max_total_runs: 30
+  max_session_minutes: 120
+tasks:
+  # 每个脚本必须从当前稳定页面开始，并自行验证/导航到正确关卡。
+  # 切换关卡尚未配置自动导航时，可以在脚本开头使用 pause 要求人工选择。
+  - id: material-a
+    script: fga_like.example.fgo
+    runs: 3
+    note: 示例任务；请替换为实际关卡脚本
+    enabled: true

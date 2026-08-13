@@ -4,13 +4,16 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $projectRoot
 
 if (-not (Test-Path '.venv\Scripts\python.exe')) {
-    throw '请先执行：python -m venv .venv'
+    throw 'Create the virtual environment first: python -m venv .venv'
 }
 
 & .\.venv\Scripts\python.exe -m pip install -e '.[build]'
-& .\.venv\Scripts\pyinstaller.exe --noconfirm --clean --windowed --name FgoMuMuAssistant --paths src src\fgo_assistant\gui_entry.py
+& .\.venv\Scripts\pyinstaller.exe --noconfirm --clean --onefile --windowed `
+    --name FgoMuMuAssistant --paths src src\fgo_assistant\gui_entry.py
 
-$output = Join-Path $projectRoot 'dist\FgoMuMuAssistant'
-Copy-Item assets, profiles, strategies -Destination $output -Recurse -Force
+# The exe resolves its project root from its own directory when frozen.
+# Keep these directories beside it so templates and user strategies remain editable.
+$output = Join-Path $projectRoot 'dist'
+Copy-Item assets, profiles, strategies, scripts, docs, knowledge -Destination $output -Recurse -Force
 
-Write-Output "已生成：$projectRoot\dist\FgoMuMuAssistant\FgoMuMuAssistant.exe"
+Write-Output "Build complete: $projectRoot\dist\FgoMuMuAssistant.exe"

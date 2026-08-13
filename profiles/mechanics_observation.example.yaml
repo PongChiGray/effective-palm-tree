@@ -1,0 +1,40 @@
+schema_version: 1
+
+# 每个模板都必须从当前国服分辨率实机采集；不存在的模板会在截图前阻止观察。
+signals:
+  - id: enemy_invincible
+    template: enemy_status_invincible
+    fact: enemy.statuses
+    value: invincible
+    mode: set_add
+    threshold: 0.88
+  - id: enemy_evade
+    template: enemy_status_evade
+    fact: enemy.statuses
+    value: evade
+    mode: set_add
+    threshold: 0.88
+  - id: enemy_guts
+    template: enemy_status_guts
+    fact: enemy.statuses
+    value: guts
+    mode: set_add
+    threshold: 0.88
+  - id: party_skill_seal
+    template: party_status_skill_seal
+    fact: party.statuses
+    value: skill_seal
+    mode: set_add
+    threshold: 0.90
+  - id: party_np_seal
+    template: party_status_np_seal
+    fact: party.statuses
+    value: np_seal
+    mode: set_add
+    threshold: 0.90
+  - id: break_pending
+    template: enemy_break_bar
+    fact: enemy.break_pending
+    value: true
+    mode: set
+    threshold: 0.88

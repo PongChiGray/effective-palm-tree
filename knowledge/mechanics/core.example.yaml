@@ -1,0 +1,797 @@
+schema_version: 2
+
+# 来源分级：official/Mooncell 可定义事实；Bilibili 只记录打法候选，不能单独产生硬规则。
+sources:
+  - id: official_battle_system
+    title: Fate/Grand Order 官方战斗系统
+    url: https://static.fate-go.jp/howto/system.html
+    authority: official
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+    game_version: live documentation
+  - id: official_u_olga
+    title: FGO 日服官方 U－奥尔加玛丽实装公告
+    url: https://news.fate-go.jp/2025/10th_pickup/
+    authority: official
+    use: fact
+    published_at: 2025-08-03
+    checked_at: 2026-08-10
+    server: jp
+    game_version: 10th Anniversary
+    effective_from: 2025-08-03
+  - id: mooncell_statuses
+    title: Mooncell 状态一览
+    url: https://fgo.wiki/w/状态一览
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+  - id: mooncell_game_data
+    title: Mooncell 游戏数据基础
+    url: https://fgo.wiki/w/游戏数据基础
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+  - id: mooncell_traits
+    title: Mooncell 从者特性
+    url: https://fgo.wiki/w/从者
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+  - id: mooncell_castoria
+    title: Mooncell 阿尔托莉雅·卡斯特
+    url: https://fgo.wiki/w/阿尔托莉雅·卡斯特
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+  - id: mooncell_oberon
+    title: Mooncell 奥伯龙
+    url: https://fgo.wiki/w/奥伯龙
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+  - id: mooncell_bazett
+    title: Mooncell 玛纳南·麦克·利尔〔巴泽特〕
+    url: https://fgo.wiki/w/玛纳南·麦克·利尔〔巴泽特〕
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+  - id: mooncell_aoko
+    title: Mooncell 苍崎青子
+    url: https://fgo.wiki/w/苍崎青子
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+  - id: mooncell_ciel
+    title: Mooncell 谜之代行者C.I.E.L
+    url: https://fgo.wiki/w/Ciel
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+  - id: mooncell_hakuno
+    title: Mooncell 岸波白野
+    url: https://fgo.wiki/w/男岸波
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+  - id: mooncell_u_olga
+    title: Mooncell U－奥尔加玛丽
+    url: https://fgo.wiki/w/奥尔加玛丽
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+    game_version: CN/JP 双服务器字段以 Mooncell 实时页面为准
+    notes: 角色机制作为跨服事实参考；国服是否实装、当前强化与关卡可选性必须由关卡同步记录的目标服务器字段判定，不按日服日期固定平移。
+  - id: mooncell_command_codes
+    title: Mooncell 刻印指令纹章
+    url: https://fgo.wiki/w/刻印指令纹章
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+  - id: mooncell_servant_skills
+    title: Mooncell 从者技能一览
+    url: https://fgo.wiki/w/SvtSkill
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+    notes: 分类页可能以日服进度为先；实际自动执行还要核对角色页、强化状态与目标服务器。
+  - id: mooncell_martha
+    title: Mooncell 玛尔达
+    url: https://fgo.wiki/w/玛尔达
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+  - id: mooncell_mystic_codes
+    title: Mooncell 御主装备
+    url: https://fgo.wiki/w/初始服
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+  - id: mooncell_sweet_crystal
+    title: Mooncell 甜蜜水晶
+    url: https://fgo.wiki/w/礼装427
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+  - id: mooncell_narrow_forged_sword
+    title: Mooncell 窄身锻造的名刀
+    url: https://fgo.wiki/w/窄身锻造的名刀
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+  - id: mooncell_white_vessel
+    title: Mooncell 白色器物的令印
+    url: https://fgo.wiki/w/白之器的令咒
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+  - id: mooncell_opening_reason
+    title: Mooncell 开辟之理
+    url: https://fgo.wiki/w/开辟之理
+    authority: mooncell
+    use: fact
+    checked_at: 2026-08-10
+    server: all
+
+  # UP 主来源只生成候选策略；每条都记录发布时间、服务器和事实复核对象。
+  - id: gudako_buff_layers
+    title: 秩序善良の咕哒子：BUFF 分类·FGO小课堂1
+    url: https://www.bilibili.com/video/BV1CRfZYtECK/
+    authority: bilibili
+    use: strategy
+    creator: 秩序善良の咕哒子
+    published_at: 2025-01-26
+    checked_at: 2026-08-10
+    server: all
+    verified_against: [official_battle_system, mooncell_game_data]
+    assumptions: [视频术语必须映射为伤害公式中的具体乘区]
+  - id: gudako_attribute
+    title: 秩序善良の咕哒子：隐藏克制与阵营·FGO小课堂2
+    url: https://www.bilibili.com/video/BV1J7FDeeE3j/
+    authority: bilibili
+    use: strategy
+    creator: 秩序善良の咕哒子
+    published_at: 2025-02-01
+    checked_at: 2026-08-10
+    server: all
+    verified_against: [mooncell_game_data, mooncell_traits]
+    assumptions: [口语“阵营”必须拆成副属性、阵营与特性]
+  - id: gudako_rng
+    title: 秩序善良の咕哒子：SL与随机数·FGO小课堂3
+    url: https://www.bilibili.com/video/BV1kxApeNExp/
+    authority: bilibili
+    use: example
+    creator: 秩序善良の咕哒子
+    published_at: 2025-02-22
+    checked_at: 2026-08-10
+    server: all
+    verified_against: [official_battle_system]
+    assumptions: [随机数消耗顺序属于实现观察，不能作为稳定保证]
+  - id: gudako_np_refund
+    title: 秩序善良の咕哒子：NP与回收·FGO小课堂4
+    url: https://www.bilibili.com/video/BV1bRoQYjESP/
+    authority: bilibili
+    use: strategy
+    creator: 秩序善良の咕哒子
+    published_at: 2025-03-29
+    checked_at: 2026-08-10
+    server: all
+    verified_against: [mooncell_game_data]
+    assumptions: [回收必须逐 Hit、逐敌人计算]
+  - id: gudako_command_codes
+    title: 秩序善良の咕哒子：指令纹章·FGO小课堂6
+    url: https://www.bilibili.com/video/BV1o36kBjEp9/
+    authority: bilibili
+    use: strategy
+    creator: 秩序善良の咕哒子
+    published_at: 2026-02-01
+    checked_at: 2026-08-10
+    server: cn
+    verified_against: [mooncell_command_codes]
+    assumptions: [国服实装时间必须按功能逐项确认，不能固定按日服平移]
+  - id: gudako_hakuno
+    title: 秩序善良の咕哒子：岸波白野锁卡与组队思路
+    url: https://www.bilibili.com/video/BV1yMHkzYEzM/
+    authority: bilibili
+    use: strategy
+    creator: 秩序善良の咕哒子
+    published_at: 2025-09-13
+    checked_at: 2026-08-10
+    server: cn
+    verified_against: [mooncell_hakuno]
+    assumptions: [技能1等级、当前NP和发牌目标均已确认]
+  - id: gudako_u_olga_initial
+    title: 秩序善良の咕哒子：U－奥尔加玛丽实装评测
+    url: https://www.bilibili.com/video/BV12zt3zYEyq/
+    authority: bilibili
+    use: opinion
+    creator: 秩序善良の咕哒子
+    published_at: 2025-08-05
+    checked_at: 2026-08-10
+    server: jp
+    game_version: 10th Anniversary
+    verified_against: [official_u_olga, mooncell_u_olga]
+    assumptions: [追加技能优先级依赖具体玩法与灵基阶段]
+
+rules:
+  - id: enemy_invincible
+    name: 敌方处于无敌状态，普通伤害会被阻断
+    trigger: observed
+    severity: hard_block
+    when:
+      - {fact: enemy.statuses, op: contains, value: invincible}
+    consequences:
+      - {kind: damage_nullification, target: outgoing_attack, value: normal_damage}
+    requires_any: [ignore_invincible, remove_enemy_buff, wait_out_defense]
+    counters:
+      - {capability: ignore_invincible, priority: 100, coverage: planned_attackers, positions_fact: battle.planned_attacker_positions, notes: 必须覆盖本次全部计划伤害来源。}
+      - {capability: remove_enemy_buff, priority: 90, coverage: selected_enemy, affected_enemy_fact: enemy.invincible.position, removable_fact: "enemy.{enemy}.invincible.removable", notes: 仅对当前选中且明确可解除的无敌有效。}
+      - {capability: wait_out_defense, priority: 20, notes: 确认持续回合后再选择拖延。}
+    sources: [official_battle_system, mooncell_statuses]
+
+  - id: enemy_evade
+    name: 敌方处于回避状态，攻击前必须处理命中问题
+    trigger: observed
+    severity: hard_block
+    when:
+      - {fact: enemy.statuses, op: contains, value: evade}
+    consequences:
+      - {kind: attack_miss, target: outgoing_attack}
+    requires_any: [sure_hit, ignore_invincible, remove_enemy_buff, wait_out_defense]
+    counters:
+      - {capability: sure_hit, priority: 100, coverage: planned_attackers, positions_fact: battle.planned_attacker_positions}
+      - {capability: ignore_invincible, priority: 95, coverage: planned_attackers, positions_fact: battle.planned_attacker_positions}
+      - {capability: remove_enemy_buff, priority: 80, coverage: selected_enemy, affected_enemy_fact: enemy.evade.position, removable_fact: "enemy.{enemy}.evade.removable"}
+    sources: [official_battle_system, mooncell_statuses]
+
+  - id: skill_seal
+    name: 我方技能封印会使预定技能链失败
+    trigger: observed
+    severity: hard_block
+    when:
+      - {fact: party.statuses, op: contains, value: skill_seal}
+    consequences:
+      - {kind: skill_unavailable, target: party}
+    requires_any: [cleanse_debuff, stall_turn]
+    counters:
+      - {capability: cleanse_debuff, priority: 100, coverage: affected_allies, positions_fact: party.skill_seal_affected_positions, removable_fact: "party.{position}.skill_seal.removable"}
+      - {capability: stall_turn, priority: 30}
+    sources: [mooncell_statuses]
+
+  - id: np_seal
+    name: 我方宝具封印会使宝具步骤失败
+    trigger: observed
+    severity: hard_block
+    when:
+      - {fact: party.statuses, op: contains, value: np_seal}
+    consequences:
+      - {kind: np_unavailable, target: party}
+    requires_any: [cleanse_debuff, command_card_plan, stall_turn]
+    counters:
+      - {capability: cleanse_debuff, priority: 100, coverage: affected_allies, positions_fact: party.np_seal_affected_positions, removable_fact: "party.{position}.np_seal.removable"}
+      - {capability: command_card_plan, priority: 50}
+    sources: [mooncell_statuses]
+
+  - id: break_buff_removal
+    name: Break 后敌方会解除我方强化
+    trigger: on_break
+    severity: warning
+    when:
+      - {fact: encounter.mechanics, op: contains, value: buff_removal_on_break}
+      - {fact: enemy.break_pending, op: truthy}
+    consequences:
+      - {kind: remove_buffs, target: party}
+    counters:
+      - {capability: buff_removal_resist, priority: 100}
+      - {capability: reapply_defense, priority: 80}
+      - {capability: sacrificial_taunt, priority: 60}
+    sources: [mooncell_statuses]
+    notes: 不应在 Break 前一次性消耗所有防御与输出增益。
+
+  - id: break_np
+    name: Break 后敌方立即充满气槽或发动宝具
+    trigger: on_break
+    severity: hard_block
+    when:
+      - {fact: encounter.mechanics, op: contains, value: immediate_np_on_break}
+      - {fact: enemy.break_pending, op: truthy}
+    consequences:
+      - {kind: immediate_np, target: party}
+    requires_any: [anti_purge_defense, grant_invincible, grant_evade, drain_enemy_np, stun_enemy]
+    counters:
+      - {capability: anti_purge_defense, priority: 110, coverage: affected_allies, positions_fact: party.break_np_affected_positions}
+      - {capability: grant_invincible, priority: 100, coverage: affected_allies, positions_fact: party.break_np_affected_positions}
+      - {capability: grant_evade, priority: 95, coverage: affected_allies, positions_fact: party.break_np_affected_positions}
+      - {capability: drain_enemy_np, priority: 90, coverage: selected_enemy, affected_enemy_fact: enemy.break_np.position}
+      - {capability: stun_enemy, priority: 80, coverage: selected_enemy, affected_enemy_fact: enemy.break_np.position}
+    sources: [mooncell_statuses]
+
+  - id: enemy_guts
+    name: 敌方毅力会在致死后继续留场
+    trigger: observed
+    severity: warning
+    when:
+      - {fact: enemy.statuses, op: contains, value: guts}
+    consequences:
+      - {kind: revive, target: enemy}
+    counters:
+      - {capability: followup_attack, priority: 90}
+      - {capability: remove_enemy_buff, priority: 80, coverage: selected_enemy, affected_enemy_fact: enemy.guts.position, removable_fact: "enemy.{enemy}.guts.removable"}
+    sources: [mooncell_statuses]
+    notes: 预留后续指令卡、诅咒/灼伤等收尾，不能把“宝具命中”直接当作击杀。
+
+  - id: trait_special_attack
+    name: 敌方特性可触发角色特攻或特殊耐性
+    trigger: before_action
+    severity: info
+    when:
+      - {fact: enemy.traits, op: exists}
+    counters:
+      - {capability: trait_special_attack, priority: 40}
+    sources: [mooncell_traits]
+    notes: 特性必须来自数据页或已核实关卡配置，不能按立绘猜测。
+
+  - id: command_codes_not_a_damage_factor
+    name: 指令纹章不参与伤害估算或常规配队排名
+    trigger: before_action
+    severity: warning
+    when:
+      - {fact: strategy.uses_command_codes_for_damage, op: truthy}
+    consequences:
+      - {kind: exclude_from_damage_estimate, target: command_codes}
+    sources: [mooncell_command_codes]
+    notes: 少量固定伤害、暴击或特攻效果统一不计入保守伤害下限，避免为边缘收益增加账号采集依赖。
+
+  - id: provider_pinned_to_command_code
+    name: 功能需求不应预先绑定为指令纹章
+    trigger: before_action
+    severity: warning
+    when:
+      - {fact: strategy.requires_functional_command_code, op: truthy}
+    consequences:
+      - {kind: reevaluate_capability_providers, target: strategy}
+    sources: [mooncell_servant_skills, mooncell_mystic_codes, mooncell_sweet_crystal, mooncell_command_codes]
+    notes: 应改为声明所需能力，再从已验证的从者技能/宝具、概念礼装、御主礼装或逐卡纹章中选择时序可行的来源；伤害估算永远不要求纹章。
+
+  - id: rng_dependent_plan
+    name: 当前打法依赖发牌、概率技能或随机目标，不能宣称确定成功
+    trigger: before_action
+    severity: warning
+    when:
+      - {fact: strategy.randomness, op: intersects, value: [card_draw, chance_effect, random_target, random_seal]}
+    consequences:
+      - {kind: success_probability_below_one, target: strategy}
+    sources: [official_battle_system, gudako_rng]
+    notes: 可以计算重试/降级方案，但生产执行不使用 SL 作为成功保证。
+
+  - id: exact_np_schedule_unverified
+    name: 精确宝具时间表缺少逐回合 NP 账本
+    trigger: before_action
+    severity: hard_block
+    when:
+      - {fact: strategy.requires_exact_np, op: truthy}
+    requires_any: [verified_np_ledger]
+    consequences:
+      - {kind: np_shortfall_risk, target: party}
+    sources: [mooncell_game_data]
+    notes: 必须逐从者记录起始NP、主动/被动充能、逐Hit回收与技能消耗。
+
+  - id: fixed_card_plan_under_random_seal
+    name: 敌方会随机封印卡色，固定三色卡步骤不可靠
+    trigger: before_action
+    severity: hard_block
+    when:
+      - {fact: encounter.mechanics, op: contains, value: random_command_card_type_seal}
+      - {fact: strategy.card_plan, op: eq, value: fixed}
+    requires_any: [adaptive_card_plan, cleanse_debuff, debuff_immune]
+    consequences:
+      - {kind: command_card_unavailable, target: random_card_type}
+    counters:
+      - {capability: adaptive_card_plan, priority: 100}
+      - {capability: cleanse_debuff, priority: 90, coverage: affected_allies, positions_fact: party.card_type_seal_affected_positions, removable_fact: "party.{position}.card_type_seal.removable"}
+      - {capability: debuff_immune, priority: 80}
+    sources: [mooncell_statuses]
+    notes: 每回合重新识别可用卡，不能继续点击预设槽位。
+
+  - id: restricted_party_requires_manual_verification
+    name: 限定职阶或特殊编队关卡必须核对用户手动队伍
+    trigger: battle_start
+    severity: hard_block
+    when:
+      - {fact: encounter.party_restriction, op: exists}
+    requires_any: [manual_party_verified]
+    consequences:
+      - {kind: invalid_party_risk, target: party}
+    sources: [official_battle_system]
+    notes: 只读取或指导用户保存的队伍，永远不调用 FGO 自动编成。
+
+characters:
+  - id: artoria_caster
+    name: 阿尔托莉雅·卡斯特
+    traits: [servant, humanoid, female, artoria_face, fae]
+    capabilities: [arts_support]
+    sources: [mooncell_castoria]
+    abilities:
+      - id: charisma_of_hope
+        name: 希望的魅力
+        kind: skill
+        slot: 1
+        target: all_allies
+        cooldown: [8, 7, 6]
+        capabilities: [party_np_charge, attack_up]
+        effects:
+          - {kind: attack_up, target: all_allies, value: 0.2, duration_turns: 3}
+          - {kind: np_charge, target: all_allies, value: 0.3}
+        sources: [mooncell_castoria]
+      - id: protection_of_lake
+        name: 湖之加护
+        kind: skill
+        slot: 2
+        target: single_ally
+        cooldown: [7, 6, 5]
+        capabilities: [single_np_charge, np_gain_up]
+        effects:
+          - {kind: np_charge, target: single_ally, value: 0.2}
+          - {kind: np_gain_up, target: all_allies, value: 0.3, duration_turns: 3}
+        sources: [mooncell_castoria]
+      - id: sword_of_selection
+        name: 选定之剑
+        kind: skill
+        slot: 3
+        target: single_ally
+        cooldown: [8, 7, 6]
+        capabilities: [arts_up, trait_special_attack, grant_invincible]
+        effects:
+          - {kind: arts_up, target: single_ally, value: 0.5, duration_turns: 3}
+          - {kind: grant_invincible, target: single_ally, duration_turns: 1}
+          - {kind: special_attack, target: single_ally, value: 0.5, duration_turns: 3, traits: [threat_to_humanity]}
+        sources: [mooncell_castoria]
+      - id: around_caliburn
+        name: 真圆集结闪耀之星
+        kind: np
+        target: all_allies
+        capabilities: [cleanse_debuff, anti_purge_defense, attack_up]
+        effects:
+          - {kind: cleanse_debuff, target: all_allies}
+          - {kind: anti_purge_defense, target: all_allies, value: 随OC增加次数, duration_turns: 3}
+          - {kind: attack_up, target: all_allies, duration_turns: 3}
+        sources: [mooncell_castoria]
+
+  - id: oberon
+    name: 奥伯龙
+    traits: [servant, humanoid, male, fae, threat_to_humanity]
+    capabilities: [buster_support]
+    sources: [mooncell_oberon]
+    abilities:
+      - id: night_dream
+        name: 夜之帷幕
+        kind: skill
+        slot: 1
+        target: all_allies
+        cooldown: [7, 6, 5]
+        capabilities: [party_np_charge, np_damage_up]
+        effects:
+          - {kind: np_charge, target: all_allies, value: 0.2}
+          - {kind: np_damage_up, target: all_allies, duration_turns: 3}
+        sources: [mooncell_oberon]
+      - id: morning_lark
+        name: 晨之云雀
+        kind: skill
+        slot: 2
+        target: single_ally
+        cooldown: [8, 7, 6]
+        capabilities: [single_np_charge]
+        effects:
+          - {kind: np_charge, target: single_ally, value: 0.5}
+          - {kind: delayed_np_loss, target: single_ally, value: 0.2}
+        costs: [delayed_np_loss]
+        sources: [mooncell_oberon]
+      - id: end_of_dream
+        name: 梦之终结
+        kind: skill
+        slot: 3
+        target: single_ally
+        cooldown: [10, 9, 8]
+        capabilities: [buster_up, np_damage_amplification]
+        effects:
+          - {kind: buster_up, target: single_ally, value: 0.5, duration_turns: 1}
+          - {kind: np_damage_amplification, target: single_ally, duration_turns: 1}
+          - {kind: permanent_sleep, target: single_ally}
+        costs: [permanent_sleep, target_unusable_after_turn]
+        sources: [mooncell_oberon]
+        notes: 只能作为最后输出窗口，不能把目标从者规划到后续回合继续行动。
+
+  - id: bazett
+    name: 玛纳南·麦克·利尔〔巴泽特〕
+    traits: [servant, humanoid, female, divine]
+    capabilities: [counter_attacker]
+    sources: [mooncell_bazett]
+    abilities:
+      - id: fragarach
+        name: 斩击战神之剑
+        kind: np
+        target: self
+        capabilities: [counter_np, enemy_turn_damage]
+        effects:
+          - {kind: counter_stance, target: self, duration_turns: 1}
+          - {kind: counter_attack, target: acting_enemy, notes: 触发条件和不响应行动必须按关卡验证。}
+        costs: [requires_enemy_eligible_action, break_timing_sensitive]
+        sources: [mooncell_bazett]
+        notes: 敌方行动类型、Break 时点和不可反击行动会改变结果，不能按普通宝具处理。
+
+  - id: aoko_aozaki
+    name: 苍崎青子
+    traits: [servant, humanoid, female, star, foreigner]
+    capabilities: [form_change, magic_bullet_engine]
+    sources: [mooncell_aoko]
+    notes: 必须现场识别普通/超级形态；变身会改变面板、技能、宝具、指令卡和被动。
+    abilities:
+      - id: magic_bullet_loading
+        name: 魔弹装填
+        kind: skill
+        slot: 1
+        target: self
+        cooldown: [4, 3, 2]
+        capabilities: [load_magic_bullets, generate_stars]
+        effects:
+          - {kind: add_resource, target: self.magic_bullets, value: 3}
+          - {kind: generate_stars, target: party, value: skill_level_scaled_10_20}
+        costs: [normal_cards_consume_one_bullet, extra_consumes_all_bullets]
+        sources: [mooncell_aoko]
+      - id: unfinished_blue
+        name: 逆行银河·红移
+        kind: np
+        target: self
+        capabilities: [change_form]
+        when:
+          - {fact: "party.{position}.form", op: eq, value: aoko}
+        effects:
+          - {kind: change_form, target: self, value: super_aoko}
+          - {kind: replace_stats_skills_np_cards_passives, target: self}
+        costs: [cooldown_state_carries_across_form]
+        sources: [mooncell_aoko]
+        notes: 变身不是普通强化；执行后必须重新观察形态和技能状态。
+      - id: super_aoko_passives
+        name: 超级青子形态规则
+        kind: passive
+        target: self
+        capabilities: [aoe_buster_command_card, aoe_extra_attack, invincible_to_anti_purge]
+        when:
+          - {fact: "party.{position}.form", op: eq, value: super_aoko}
+        effects:
+          - {kind: normal_buster_becomes_aoe, target: self, notes: 每个目标伤害按单体时减半}
+          - {kind: extra_becomes_aoe, target: self, notes: 每个目标伤害按单体时减半}
+          - {kind: convert_invincible_to_anti_purge, target: self}
+        sources: [mooncell_aoko]
+
+  - id: ciel
+    name: 谜之代行者C.I.E.L
+    traits: [servant, humanoid, female, human, moon_cancer]
+    capabilities: [single_target_attacker, command_card_controller]
+    sources: [mooncell_ciel]
+    abilities:
+      - id: principle_blood_ring
+        name: 原理血戒
+        kind: skill
+        slot: 3
+        target: self
+        cooldown: [8, 7, 6]
+        capabilities: [force_own_command_cards, command_card_redraw, self_np_charge]
+        effects:
+          - {kind: suppress_other_allies_cards, target: other_allies, duration_turns: 1, uses: 1}
+          - {kind: redraw_command_cards, target: command_deck}
+          - {kind: np_charge, target: self, value: skill_level_scaled_30_50}
+          - {kind: defense_up, target: self, value: skill_level_scaled_80_100, duration_turns: 3, uses: 3}
+        costs: [requires_command_card_owner_detection]
+        sources: [mooncell_ciel]
+        notes: 只保证本回合抽不到其他前排从者的卡；仍需识别卡色、暴击星和目标。
+
+  - id: kishinami_hakuno
+    name: 岸波白野
+    traits: [servant, humanoid, human, moon_cancer]
+    capabilities: [command_card_controller]
+    sources: [mooncell_hakuno, gudako_hakuno]
+    abilities:
+      - id: sparks_route_infinity
+        name: 火花之路∞
+        kind: skill
+        slot: 1
+        target: self
+        cooldown: [2, 1, 0]
+        capabilities: [command_card_redraw]
+        when:
+          - {fact: "party.{position}.np", op: gte, value: 10}
+        effects:
+          - {kind: np_loss, target: self, value: 10}
+          - {kind: redraw_command_cards, target: command_deck}
+          - {kind: generate_stars_if_below_cap, target: party, value: skill_level_scaled}
+        costs: [consume_10_np_each_use, card_result_not_guaranteed]
+        sources: [mooncell_hakuno]
+        notes: 技能10级虽为CT0，仍只能在NP足够时重抽；不可把视频中的目标发牌当作必然结果。
+
+  - id: u_olgamarie
+    name: U－奥尔加玛丽
+    traits: [servant, humanoid, female, star, unbeast, divine]
+    capabilities: [special_class_affinity, aoe_extra_attack]
+    sources: [official_u_olga, mooncell_u_olga, gudako_u_olga_initial]
+    notes: 再临战斗形象会改变技能效果；国服实装状态以 Mooncell 同步记录为准，不将日服攻略直接标为国服可执行。
+    abilities:
+      - id: guardian_of_human_order
+        name: 人理的守护者
+        kind: passive
+        target: self
+        capabilities: [aoe_extra_attack]
+        effects:
+          - {kind: extra_becomes_aoe, target: self, notes: 多目标时每个目标伤害减半；单目标不减半}
+        sources: [official_u_olga, mooncell_u_olga]
+      - id: ultimate_u_standard
+        name: 终极U·第一/第二再临
+        kind: skill
+        slot: 3
+        target: self
+        cooldown: [9, 8, 7]
+        capabilities: [seven_standard_classes_special_attack, buster_up, ignore_invincible]
+        when:
+          - {fact: "party.{position}.np", op: gte, value: 100}
+          - {fact: "party.{position}.ascension_stage", op: ne, value: 3}
+        effects:
+          - {kind: consume_all_np, target: self}
+          - {kind: special_attack, target: self, traits: [seven_standard_classes], duration_turns: 1}
+          - {kind: ignore_invincible, target: all_allies, duration_turns: 3}
+        costs: [requires_100_np, consumes_all_np, ascension_variant]
+        sources: [official_u_olga, mooncell_u_olga]
+      - id: ultimate_u_extra
+        name: 终极U·第三再临
+        kind: skill
+        slot: 3
+        target: self
+        cooldown: [9, 8, 7]
+        capabilities: [extra_classes_special_attack, party_invincible, party_debuff_immune]
+        when:
+          - {fact: "party.{position}.np", op: gte, value: 100}
+          - {fact: "party.{position}.ascension_stage", op: eq, value: 3}
+        effects:
+          - {kind: consume_all_np, target: self}
+          - {kind: special_attack, target: self, traits: [extra_classes], duration_turns: 1}
+          - {kind: grant_invincible, target: all_allies, duration_turns: 3, uses: 1}
+          - {kind: debuff_immune, target: all_allies, duration_turns: 3}
+        costs: [requires_100_np, consumes_all_np, ascension_variant]
+        sources: [official_u_olga, mooncell_u_olga]
+
+  - id: martha_rider
+    name: 玛尔达
+    traits: [servant, humanoid, female, human, lawful, good, divine]
+    capabilities: [party_support]
+    sources: [mooncell_martha, mooncell_servant_skills]
+    notes: 用同一角色展示“所需能力”可来自从者技能，而不是预先绑定指令纹章。
+    abilities:
+      - id: miracle
+        name: 奇迹 D/D+
+        kind: skill
+        slot: 2
+        target: all_allies
+        cooldown: [8, 7, 6]
+        capabilities: [cleanse_debuff, party_heal]
+        effects:
+          - {kind: cleanse_debuff, target: all_allies}
+          - {kind: heal, target: all_allies, value: skill_level_scaled}
+        sources: [mooncell_martha]
+      - id: saint_oath
+        name: 圣女之誓 C
+        kind: skill
+        slot: 3
+        target: single_enemy
+        cooldown: [7, 6, 5]
+        capabilities: [remove_enemy_buff, defense_down]
+        when:
+          - {fact: "party.{position}.strengthening.saint_oath", op: truthy}
+        effects:
+          - {kind: remove_enemy_buff, target: single_enemy}
+          - {kind: defense_down, target: single_enemy, value: skill_level_scaled, duration_turns: 3}
+        costs: [requires_strengthening_quest]
+        sources: [mooncell_martha]
+
+# 装备与角色共用同一种“能力”语义，但生效范围不同。概念礼装是持有者被动；
+# 御主礼装需要实际点击；指令纹章仅在刻印的那张普通指令卡被选中时触发。
+equipment:
+  - id: sweet_crystal
+    name: 甜蜜水晶
+    kind: craft_essence
+    sources: [mooncell_sweet_crystal]
+    notes: 仅当装备者就是本次计划攻击者时，才可为其攻击提供无敌贯通。
+    abilities:
+      - id: sweet_crystal_ignore_invincible
+        name: 甜蜜水晶·无敌贯通
+        kind: craft_essence
+        target: self
+        capabilities: [ignore_invincible]
+        when:
+          - {fact: "party.{position}.is_planned_attacker", op: truthy}
+        effects:
+          - {kind: ignore_invincible, target: self}
+          - {kind: starting_np, target: self, value: depends_on_limit_break}
+        sources: [mooncell_sweet_crystal]
+
+  - id: atlas_academy_uniform
+    name: 魔术礼装·阿特拉斯院制服
+    kind: mystic_code
+    sources: [mooncell_mystic_codes]
+    notes: 伊西斯之雨是御主技能，需要目标、技能可用性与动作后验证。
+    abilities:
+      - id: rain_of_isis
+        name: 伊西斯之雨
+        kind: mystic_code
+        slot: 2
+        target: single_ally
+        cooldown: [15, 14, 13]
+        capabilities: [cleanse_debuff]
+        when:
+          - {fact: party.mystic_code.skill.2.available, op: truthy}
+        effects:
+          - {kind: cleanse_debuff, target: single_ally}
+        sources: [mooncell_mystic_codes]
+
+  - id: narrow_forged_sword
+    name: 窄身锻造的名刀
+    kind: command_code
+    sources: [mooncell_narrow_forged_sword, mooncell_command_codes]
+    notes: 无敌贯通只属于被刻印且本次实际选择的那张普通指令卡，不能替代宝具贯通。
+    abilities:
+      - id: engraved_card_ignore_invincible
+        name: 刻印卡无敌贯通
+        kind: command_code
+        target: engraved_command_card
+        capabilities: [ignore_invincible]
+        when:
+          - {fact: "party.{position}.is_planned_attacker", op: truthy}
+          - {fact: battle.planned_attack_scope, op: eq, value: selected_engraved_command_card_only}
+        effects:
+          - {kind: ignore_invincible, target: engraved_command_card}
+        sources: [mooncell_narrow_forged_sword, mooncell_command_codes]
+
+  - id: white_vessel_command_seal
+    name: 白色器物的令印
+    kind: command_code
+    sources: [mooncell_white_vessel, mooncell_command_codes]
+    notes: 攻击时只解除刻印卡持有者自身的1个弱化；发生在出卡时，不能提前恢复已被封印的技能链。
+    abilities:
+      - id: remove_one_self_debuff_on_attack
+        name: 刻印卡攻击时解除1个自身弱化
+        kind: command_code
+        target: engraved_command_card_owner
+        capabilities: [remove_one_self_debuff_after_command_card_attack]
+        effects:
+          - {kind: remove_one_debuff, target: engraved_command_card_owner, uses: 1}
+        sources: [mooncell_white_vessel, mooncell_command_codes]
+
+  - id: opening_reason
+    name: 开辟之理
+    kind: command_code
+    sources: [mooncell_opening_reason, mooncell_command_codes]
+    notes: 只解除敌方1个防御力提升，绝不能泛化为“解除敌方全部强化”。
+    abilities:
+      - id: remove_one_enemy_defense_buff_on_attack
+        name: 刻印卡攻击时解除1个敌方防御力提升
+        kind: command_code
+        target: selected_enemy
+        capabilities: [remove_one_enemy_defense_buff_after_command_card_attack]
+        effects:
+          - {kind: remove_one_defense_buff, target: selected_enemy, uses: 1}
+        sources: [mooncell_opening_reason, mooncell_command_codes]

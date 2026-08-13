@@ -19,7 +19,9 @@ def choose_cards(cards: list[CardDetection], request: CardRequest) -> list[int]:
         colors = tuple(card.color for card in order)
         value = sum(card.confidence for card in order)
         if request.preferred:
-            value += sum(2.2 for color, preferred in zip(colors, request.preferred) if color == preferred)
+            value += sum(
+                2.2 for color, preferred in zip(colors, request.preferred) if color == preferred
+            )
         if request.mode == "buster":
             value += 5.0 * colors.count(CardColor.BUSTER)
             value += 2.0 if colors[0] == CardColor.BUSTER else 0.0
@@ -31,7 +33,9 @@ def choose_cards(cards: list[CardDetection], request: CardRequest) -> list[int]:
             value += 5.0 * colors.count(CardColor.QUICK)
             value += 4.5 if colors == (CardColor.QUICK,) * len(colors) else 0.0
         elif request.mode == "mighty":
-            value += 6.0 if set(colors) == {CardColor.QUICK, CardColor.ARTS, CardColor.BUSTER} else 0.0
+            value += (
+                6.0 if set(colors) == {CardColor.QUICK, CardColor.ARTS, CardColor.BUSTER} else 0.0
+            )
             value += len(set(colors))
         else:
             raise ValueError(f"不支持的卡牌模式：{request.mode}")

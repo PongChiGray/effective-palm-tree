@@ -28,6 +28,9 @@ target/
 tmp/
 temp/
 *.tsbuildinfo
+build-*/
+dist-*/
+*.spec
 
 # Python
 __pycache__/
@@ -54,6 +57,12 @@ test-results/
 captures/
 assets/captures/
 profiles/*.local.*
+
+# Local image captures and Mooncell reference caches. Production templates are
+# explicitly kept; generated catalogs and ad-hoc screenshots stay private.
+/*.png
+assets/*_catalog/
+.codex/
 
 # IDE and editor settings
 .idea/

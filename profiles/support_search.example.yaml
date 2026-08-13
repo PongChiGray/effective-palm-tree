@@ -1,0 +1,32 @@
+schema_version: 1
+
+# 每一项都可独立省略。不同字段之间为 AND，同一名称列表内为 OR。
+# 例如 castoria_any_ce 只限制从者；礼装、技能、好友状态和满破均不参与判断。
+searches:
+  - id: castoria_any_ce
+    mode: preferred
+    servants:
+      - 阿尔托莉雅·卡斯特
+    max_refreshes: 3
+    fallback: manual
+
+  - id: castoria_10x3_any_ce
+    mode: preferred
+    servants:
+      - 阿尔托莉雅·卡斯特
+    skill_minimum: [10, 10, 10]
+    max_refreshes: 3
+    fallback: manual
+
+  - id: teatime_mlb_any_servant
+    mode: preferred
+    craft_essences:
+      - 迦勒底午餐时光
+    mlb: true
+    max_refreshes: 2
+    fallback: manual
+
+  - id: current_class_first
+    mode: first
+    max_refreshes: 0
+    fallback: stop

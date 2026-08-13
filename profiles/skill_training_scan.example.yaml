@@ -1,0 +1,17 @@
+# 1600x900 LDPlayer calibration for Enhance -> Servant Skill Enhancement and
+# Enhance -> Append Skill Enhancement -> choose servant.  Only the two fully
+# visible rows are read; the lower partial row is picked up after scrolling.
+skill_training_scan:
+  # Append selection uses the full width: 6 columns.
+  grid: [0.060, 0.265, 0.895, 0.535]
+  columns: 6
+  rows: 2
+  # Ordinary skill selection reserves the right panel for enhancement
+  # details, so it is 5 columns on the same 1600x900 screen.
+  skills_grid: [0.058, 0.265, 0.734, 0.535]
+  skills_columns: 5
+  # Inner art is used solely to match the servant to the local Mooncell cache.
+  portrait_crop: [0.055, 0.025, 0.850, 0.610]
+  # Compact white outlined levels at the lower part of each card.
+  level_crop: [0.320, 0.550, 0.550, 0.180]
+  auto_confirm_threshold: 0.90

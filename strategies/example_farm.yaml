@@ -11,10 +11,7 @@ quest:
       hp: [100000, 150000, 250000]
 templates:
   battle_command: battle_command
-  story_skip: story_skip
-  story_skip_confirm: story_skip_confirm
   result_next: result_next
-  repeat_quest: repeat_quest
 entry_steps:
   # 先手动进入关卡确认页附近；模板名称须与 assets/templates/<name>.png 对应。
   - action: tap_template
@@ -26,8 +23,11 @@ entry_steps:
   - action: tap_template
     template: preferred_support
     timeout: 8
+  - action: wait_template
+    template: party_confirm
+    timeout: 10
   - action: tap_template
-    template: support_confirm
+    template: quest_start
     timeout: 8
 turns:
   - wave: 1
@@ -55,5 +55,11 @@ turns:
         noble_phantasms: [2]
         cards: {mode: buster, count: 2}
 completion:
+  # Lawnchair(4).mp4 中依次出现羁绊与御主经验两个“请点击游戏界面”。
+  result_steps:
+    - template: result_next
+      timeout: 90
+    - template: result_next
+      timeout: 20
   repeat: false
   max_runs: 1

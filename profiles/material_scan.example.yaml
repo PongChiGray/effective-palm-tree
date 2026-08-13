@@ -1,0 +1,11 @@
+# 在 FGO「道具一览」中固定筛选、排序、缩放和 MuMu 分辨率后，用截图测量。
+# 所有坐标为截图宽高比例；quantity_crop 应只框住阿拉伯数字，不含“×”符号。
+material_scan:
+  # LDPlayer 1600x900: Menu -> My Room -> Item List.
+  # Two complete columns and four complete rows; the fifth row is collected
+  # after the next scroll, never as a clipped card.
+  grid: [0.140, 0.160, 0.685, 0.780]
+  columns: 2
+  rows: 4
+  icon_crop: [0.000, 0.000, 0.275, 0.950]
+  quantity_crop: [0.560, 0.450, 0.390, 0.330]

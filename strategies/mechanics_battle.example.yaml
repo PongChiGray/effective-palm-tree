@@ -1,0 +1,21 @@
+schema_version: 1
+trigger: observed
+facts:
+  battle.wave: 3
+  battle.turn: 1
+  enemy.statuses: [invincible, guts]
+  enemy.traits: [servant, divine]
+  encounter.mechanics: [buff_removal_on_break]
+  enemy.break_pending: true
+  party.statuses: []
+  party.1.skill.1.available: true
+  party.1.skill.2.available: true
+  party.1.skill.3.available: true
+  party.1.np.available: true
+  party.2.skill.3.available: true
+  targets.sword_of_selection: 3
+  targets.end_of_dream: 3
+party:
+  - {character_id: artoria_caster, position: 1}
+  - {character_id: oberon, position: 2}
+  - {character_id: bazett, position: 3}

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
 
 import cv2
 import numpy as np
@@ -17,26 +17,48 @@ class ADBClient:
     """Small explicit wrapper around ADB; all screen input is visible shell input."""
 
     DEFAULT_MUMU_PORTS = (16384, 16385, 16416, 16448, 7555)
+    DEFAULT_LEIDIAN_PORTS = (5555, 5557, 5559, 5561, 5585, 5755)
 
-    def __init__(self, adb_path: str | None = None, serial: str | None = None) -> None:
-        self.adb_path = self._resolve_adb(adb_path)
+    def __init__(
+        self,
+        adb_path: str | None = None,
+        serial: str | None = None,
+        emulator: str = "leidian",
+    ) -> None:
+        if emulator not in {"mumu", "leidian"}:
+            raise ValueError("emulator must be 'mumu' or 'leidian'")
+        self.emulator = emulator
+        self.adb_path = self._resolve_adb(adb_path, emulator=emulator)
         self.serial = serial
 
     @staticmethod
-    def _resolve_adb(adb_path: str | None) -> str:
+    def _resolve_adb(adb_path: str | None, *, emulator: str = "mumu") -> str:
         candidates = [adb_path, shutil.which("adb")]
-        candidates.extend(
-            str(path)
-            for path in (
+        paths = (
+            (
                 Path(r"C:\Program Files (x86)\Nemu\vmonitor\bin\adb_server.exe"),
                 Path(r"C:\Program Files\Netease\MuMuPlayerGlobal-12.0\shell\adb.exe"),
+                Path(r"D:\MuMuPlayer\nx_main\adb.exe"),
+                Path(r"D:\MuMuPlayer\nx_device\12.0\shell\adb.exe"),
+                Path(r"D:\MuMuPlayer\nx_device\15.0\shell\adb.exe"),
             )
-            if path.exists()
+            if emulator == "mumu"
+            else (
+                Path(r"C:\LDPlayer\adb.exe"),
+                Path(r"C:\leidian\LDPlayer9\adb.exe"),
+                Path(r"C:\Program Files\LDPlayer\LDPlayer9\adb.exe"),
+                Path(r"D:\LDPlayer\adb.exe"),
+                Path(r"D:\leidian\LDPlayer9\adb.exe"),
+                Path(r"D:\leidian\LDPlayer14\adb.exe"),
+            )
         )
+        candidates.extend(str(path) for path in paths if path.exists())
         for candidate in candidates:
             if candidate:
                 return candidate
-        raise AdbError("未找到 adb。请安装 Android platform-tools 或在界面中指定 MuMu 的 adb_server.exe。")
+        raise AdbError(
+            "未找到 adb。请安装 Android platform-tools 或在界面中指定 MuMu 的 adb_server.exe。"
+        )
 
     def _command(self, *args: str, include_serial: bool = True) -> list[str]:
         command = [self.adb_path]
@@ -45,11 +67,12 @@ class ADBClient:
         command.extend(args)
         return command
 
-    def _run(self, *args: str, binary: bool = False, timeout: float = 15, include_serial: bool = True):
+    def _run(
+        self, *args: str, binary: bool = False, timeout: float = 15, include_serial: bool = True
+    ):
         completed = subprocess.run(
             self._command(*args, include_serial=include_serial),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             timeout=timeout,
             check=False,
         )
@@ -68,8 +91,10 @@ class ADBClient:
             if len(line.split()) >= 2 and line.split()[1] == "device"
         ]
 
-    def connect_mumu(self, ports: Iterable[int] | None = None) -> str:
-        ports = ports or self.DEFAULT_MUMU_PORTS
+    def connect(self, ports: Iterable[int] | None = None) -> str:
+        ports = ports or (
+            self.DEFAULT_LEIDIAN_PORTS if self.emulator == "leidian" else self.DEFAULT_MUMU_PORTS
+        )
         for port in ports:
             address = f"127.0.0.1:{port}"
             try:
@@ -79,7 +104,13 @@ class ADBClient:
             if "connected" in response or "already connected" in response:
                 self.serial = address
                 return address
-        raise AdbError("无法连接 MuMu。请启动模拟器，并在“问题诊断”中确认 ADB 端口。")
+        name = "雷电" if self.emulator == "leidian" else "MuMu"
+        raise AdbError(f"无法连接{name}模拟器。请启动模拟器，并确认 ADB 端口。")
+
+    def connect_mumu(self, ports: Iterable[int] | None = None) -> str:
+        """Backward-compatible MuMu connector."""
+        self.emulator = "mumu"
+        return self.connect(ports)
 
     def ensure_ready(self) -> str:
         if not self.serial:
@@ -87,7 +118,7 @@ class ADBClient:
             if len(devices) == 1:
                 self.serial = devices[0]
             elif not devices:
-                self.connect_mumu()
+                self.connect()
             else:
                 raise AdbError(f"检测到多个设备，请指定 serial：{', '.join(devices)}")
         state = self._run("get-state").strip()

@@ -1,0 +1,18 @@
+# 在从者一览界面固定筛选/排序、分辨率及缩放后，用截图测量下列归一化网格。
+# grid = [左, 上, 宽, 高]；portrait_crop 相对每个卡槽。
+roster_scan:
+  # Calibrated against the 1600x900 LDPlayer "Spirit Origin List" servant tab.
+  # Only the two complete rows are captured; the partially visible third row
+  # is picked up after the next scroll and never contributes a cropped card.
+  grid: [0.052, 0.262, 0.892, 0.542]
+  columns: 6
+  rows: 2
+  # Inner artwork only: omit class icon, lock, level, bond, card frame and name.
+  portrait_crop: [0.050, 0.020, 0.860, 0.840]
+  # The white current/max number at the top-right of each complete servant card.
+  level_crop: [0.250, 0.070, 0.700, 0.160]
+  screen_template: assets/templates/servant_inventory.png
+  screen_threshold: 0.78
+  auto_confirm_threshold: 0.90
+  servant_tab_rgb: [195, 43, 29]
+  servant_tab_min_ratio: 0.015

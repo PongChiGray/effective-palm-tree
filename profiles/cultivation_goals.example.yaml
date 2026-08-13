@@ -1,0 +1,16 @@
+# 复制为 profiles/cultivation_goals.local.yaml 后按自己的账号填写。
+# current 是已完成等级，target 是要达到的等级；每个技能均可独立设置。
+goals:
+  - servant: 阿拉什
+    # 名称不同时可指定 Mooncell 页面名，例如：servant_page: "阿拉什"
+    ascension: {current: 0, target: 4}
+    skills:
+      - {current: 1, target: 10}
+      - {current: 1, target: 6}
+      - {current: 1, target: 1}
+    # 追加技能不培养时留空；要培养多个时各加一项。
+    append_skills: []
+    # 自定义目标也可纳入总缺口。QP、圣杯、兽之足迹等没有可计算的自由本
+    # 时会保留为待处理项，而不会编造刷本次数。
+    extra_materials:
+      - {name: 圣杯, count: 0}

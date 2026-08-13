@@ -62,7 +62,9 @@ class Vision:
         return TemplateMatch(
             name=name,
             score=float(score),
-            rect=Rect(x / image_width, y / image_height, width / image_width, height / image_height),
+            rect=Rect(
+                x / image_width, y / image_height, width / image_width, height / image_height
+            ),
         )
 
     def require(self, screen: np.ndarray, name: str, threshold: float = 0.86) -> TemplateMatch:

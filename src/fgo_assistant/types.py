@@ -66,7 +66,7 @@ class Buffs:
     special: float = 0.0
 
     @classmethod
-    def from_dict(cls, value: dict[str, Any] | None) -> "Buffs":
+    def from_dict(cls, value: dict[str, Any] | None) -> Buffs:
         return cls(**(value or {}))
 
 
@@ -77,6 +77,9 @@ class Servant:
     class_name: ClassName
     attack: int
     noble_phantasm_multiplier: float
+    attribute: str = "man"
+    craft_essence_attack: int = 0
+    event_damage_multiplier: float = 1.0
     np_charge: int = 0
     starting_np: int = 0
     aoe: bool = True
@@ -85,7 +88,7 @@ class Servant:
     notes: str = ""
 
     @classmethod
-    def from_dict(cls, value: dict[str, Any]) -> "Servant":
+    def from_dict(cls, value: dict[str, Any]) -> Servant:
         copied = dict(value)
         copied["class_name"] = ClassName(copied["class_name"])
         copied["buffs"] = Buffs.from_dict(copied.get("buffs"))
@@ -98,13 +101,23 @@ class EnemyWave:
     hp: tuple[int, ...]
     class_name: ClassName
     attribute: str = "man"
+    defense: float = 0.0
+    card_resistance: float = 0.0
+    np_resistance: float = 0.0
+    special_resistance: float = 0.0
+    damage_received_multiplier: float = 1.0
 
     @classmethod
-    def from_dict(cls, value: dict[str, Any]) -> "EnemyWave":
+    def from_dict(cls, value: dict[str, Any]) -> EnemyWave:
         return cls(
             hp=tuple(value["hp"]),
             class_name=ClassName(value.get("class_name", "unknown")),
             attribute=value.get("attribute", "man"),
+            defense=float(value.get("defense", 0.0)),
+            card_resistance=float(value.get("card_resistance", 0.0)),
+            np_resistance=float(value.get("np_resistance", 0.0)),
+            special_resistance=float(value.get("special_resistance", 0.0)),
+            damage_received_multiplier=float(value.get("damage_received_multiplier", 1.0)),
         )
 
 
@@ -115,7 +128,7 @@ class Quest:
     waves: tuple[EnemyWave, ...]
 
     @classmethod
-    def from_dict(cls, value: dict[str, Any]) -> "Quest":
+    def from_dict(cls, value: dict[str, Any]) -> Quest:
         return cls(
             id=value["id"],
             name=value["name"],

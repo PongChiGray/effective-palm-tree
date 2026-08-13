@@ -1,0 +1,25 @@
+@name 机制自适应战斗示例
+@runs 1
+@max_steps 300
+@max_runtime 1800
+
+# 使用前必须采集 profiles/mechanics_observation.example.yaml 引用的状态图标模板。
+# advise 只解释并暂停；skills 只执行知识库能证明、目标明确的从者技能。
+wait battle_command timeout=30
+adapt mode=advise max_actions=2
+
+wave 1
+adapt mode=skills max_actions=2
+attack np=1 cards=arts preferred=A,B
+
+wave 2
+adapt mode=skills max_actions=2
+attack np=2 cards=arts preferred=A,Q
+
+wave 3
+adapt mode=skills max_actions=2
+attack np=3 cards=buster preferred=B,A
+
+tap result_next timeout=90
+wait result_master timeout=20
+finish result=result_next result_timeout=30
