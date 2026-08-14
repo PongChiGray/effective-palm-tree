@@ -89,9 +89,9 @@ stages:
   - id: craft_essences
     label: 概念礼装一览
     kind: craft_essence
-    instructions: 进入 MENU→强化→概念礼装强化&进化→选择礼装，按编号升序、取消筛选并回到顶部。仅完整卡片会被采集；右上角“当前/上限”等级不能可靠读出时会留待确认。
-    screen_template: craft_essence_inventory
-    pages: 80
+    instructions: 软件会自动进入 MENU→强化→概念礼装强化&进化→选择礼装；仅完整卡片会被采集，重复页面即自动停止。右上角“当前/上限”等级不能可靠读出时会留待确认。
+    screen_template: nav_craft_essence_list
+    pages: 200
     grid: [0.055, 0.170, 0.890, 0.700]
     columns: 5
     rows: 3

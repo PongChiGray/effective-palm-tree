@@ -438,6 +438,7 @@ class AccountAssetScanner:
         self.project_root = project_root
         self.review_dir = review_dir
         self._catalogs: dict[str, dict[str, np.ndarray]] = {}
+        self._match_matrices: dict[int, tuple[tuple[str, ...], np.ndarray]] = {}
 
     @staticmethod
     def _fingerprint(image: np.ndarray) -> str:
@@ -458,7 +459,10 @@ class AccountAssetScanner:
                 except OSError:
                     image = None
                 if image is not None:
-                    catalog[image_path.stem] = image
+                    gray = image if image.ndim == 2 else cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+                    catalog[image_path.stem] = cv2.resize(
+                        gray, (96, 96), interpolation=cv2.INTER_AREA
+                    )
         self._catalogs[value] = catalog
         return catalog
 
@@ -483,24 +487,43 @@ class AccountAssetScanner:
                 cv2.IMREAD_GRAYSCALE,
             )
             if image is not None:
-                catalog[name] = image
+                catalog[name] = cv2.resize(image, (96, 96), interpolation=cv2.INTER_AREA)
         return catalog
 
-    @staticmethod
     def _match(
-        image: np.ndarray, catalog: dict[str, np.ndarray], threshold: float
+        self, image: np.ndarray, catalog: dict[str, np.ndarray], threshold: float
     ) -> tuple[str | None, float]:
         if not catalog:
             return None, 0.0
         gray = image if image.ndim == 2 else cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
         normalized = cv2.resize(gray, (96, 96), interpolation=cv2.INTER_AREA)
-        best_name: str | None = None
-        best_score = -1.0
-        for name, template in catalog.items():
-            resized = cv2.resize(template, (96, 96), interpolation=cv2.INTER_AREA)
-            score = float(cv2.matchTemplate(normalized, resized, cv2.TM_CCOEFF_NORMED)[0, 0])
-            if score > best_score:
-                best_name, best_score = name, score
+        vector = normalized.astype(np.float32).reshape(-1)
+        vector -= vector.mean()
+        vector_norm = float(np.linalg.norm(vector))
+        if vector_norm <= 1e-6:
+            return None, 0.0
+        vector /= vector_norm
+        cache_key = id(catalog)
+        matrix_data = self._match_matrices.get(cache_key)
+        if matrix_data is None:
+            names = tuple(catalog)
+            matrix = np.stack(
+                [
+                    cv2.resize(template, (96, 96), interpolation=cv2.INTER_AREA)
+                    .astype(np.float32)
+                    .reshape(-1)
+                    for template in catalog.values()
+                ]
+            )
+            matrix -= matrix.mean(axis=1, keepdims=True)
+            norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+            matrix /= np.maximum(norms, 1e-6)
+            matrix_data = names, matrix
+            self._match_matrices[cache_key] = matrix_data
+        names, matrix = matrix_data
+        scores = matrix @ vector
+        best_index = int(np.argmax(scores))
+        best_name, best_score = names[best_index], float(scores[best_index])
         return (best_name, best_score) if best_score >= threshold else (None, best_score)
 
     def preflight(self, profile: AccountAssetProfile, stage_id: str) -> AssetStage:
@@ -530,6 +553,15 @@ class AccountAssetScanner:
         grid_x, grid_y, grid_width, grid_height = stage.grid.pixels(screen_width, screen_height)
         cell_width = grid_width // stage.columns
         cell_height = grid_height // stage.rows
+        field_catalogs: dict[str, dict[str, np.ndarray]] = {}
+        for field_name, field in stage.fields.items():
+            if field.kind != "icon":
+                continue
+            field_catalogs[field_name] = (
+                self._craft_essence_catalog(field.catalog, stage)
+                if stage.kind == "craft_essence" and field_name == stage.identity_field
+                else self._catalog(field.catalog)
+            )
         hits: list[AccountAssetHit] = []
         for row in range(stage.rows):
             for column in range(stage.columns):
@@ -558,13 +590,8 @@ class AccountAssetScanner:
                         current, maximum, confidence = self.level_reader.read(crop)
                         value = f"{current}/{maximum}" if current is not None and maximum is not None else None
                     else:
-                        catalog = (
-                            self._craft_essence_catalog(field.catalog, stage)
-                            if stage.kind == "craft_essence" and field_name == stage.identity_field
-                            else self._catalog(field.catalog)
-                        )
                         value, confidence = self._match(
-                            crop, catalog, field.threshold
+                            crop, field_catalogs[field_name], field.threshold
                         )
                     values[field_name] = value
                     confidences[field_name] = max(0.0, confidence)

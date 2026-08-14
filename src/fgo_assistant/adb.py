@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import tempfile
+import time
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -128,11 +130,55 @@ class ADBClient:
 
     def screenshot(self) -> np.ndarray:
         self.ensure_ready()
-        encoded = self._run("exec-out", "screencap", "-p", binary=True)
-        image = cv2.imdecode(np.frombuffer(encoded, dtype=np.uint8), cv2.IMREAD_COLOR)
-        if image is None:
-            raise AdbError("ADB 截图解码失败。")
-        return image
+        last_error: Exception | None = None
+        # A transient LDPlayer `exec-out screencap` failure must not abort a
+        # long, otherwise read-only scan.  Retrying changes no game state.
+        for attempt in range(3):
+            try:
+                encoded = self._run("exec-out", "screencap", "-p", binary=True)
+                image = cv2.imdecode(np.frombuffer(encoded, dtype=np.uint8), cv2.IMREAD_COLOR)
+                if image is not None:
+                    return image
+                last_error = AdbError("ADB screenshot decode failed")
+            except AdbError as error:
+                last_error = error
+            if attempt < 2:
+                time.sleep(0.35 * (attempt + 1))
+        # LDPlayer occasionally interrupts `exec-out` while its compositor is
+        # changing screens.  A device-side capture followed by `pull` uses a
+        # separate ADB transfer path and keeps a long scan from failing for a
+        # single malformed PNG stream.
+        remote_path = f"/sdcard/fgo-assistant-{int(time.time() * 1000)}.png"
+        local_path: Path | None = None
+        try:
+            self._run("shell", "screencap", "-p", remote_path, timeout=20)
+            with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as temporary:
+                local_path = Path(temporary.name)
+            completed = subprocess.run(
+                self._command("pull", remote_path, str(local_path)),
+                capture_output=True,
+                timeout=20,
+                check=False,
+            )
+            if completed.returncode == 0:
+                image = cv2.imread(str(local_path), cv2.IMREAD_COLOR)
+                if image is not None:
+                    return image
+            detail = completed.stderr.decode("utf-8", "replace").strip()
+            last_error = AdbError(detail or "ADB screenshot pull failed")
+        except (AdbError, OSError, subprocess.SubprocessError) as error:
+            last_error = error
+        finally:
+            try:
+                self._run("shell", "rm", "-f", remote_path, timeout=10)
+            except AdbError:
+                pass
+            if local_path is not None:
+                try:
+                    local_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+        raise AdbError(f"ADB screenshot failed after retries: {last_error}") from last_error
 
     def tap(self, x: int, y: int, delay: float = 0.15) -> None:
         self.ensure_ready()

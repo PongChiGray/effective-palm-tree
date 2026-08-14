@@ -51,6 +51,7 @@ class AccountAssetWindow:
         container=None,
         emulator: str = "leidian",
         initial_stage: str | None = None,
+        sync_craft_essence_catalog: bool = False,
     ) -> None:
         self.project_root = project_root
         self.task_gate = task_gate or TaskGate()
@@ -61,17 +62,52 @@ class AccountAssetWindow:
         if not self.embedded:
             self.window.title("账号资产自动采集与分析")
             self.window.geometry("1080x720")
-        self.window.configure(background="#E7ECF2")
+        # This service is embedded in the Scan workspace.  Keep its review
+        # controls visually identical to the servant/material/skill review
+        # cards instead of introducing a separate light panel.
+        self.window.configure(background="#000000")
         style = ttk.Style(self.window)
         style.theme_use("clam")
-        style.configure("Asset.TButton", padding=(12, 7), background="#FFFFFF", foreground="#25324A")
-        style.configure("AssetPrimary.TButton", padding=(14, 8), background="#1F73F1", foreground="#FFFFFF")
+        style.configure("Asset.TFrame", background="#000000")
         style.configure(
-            "AssetReview.TLabel",
+            "Asset.TButton",
+            padding=(12, 7),
+            background="#111111",
+            foreground="#f5f5f5",
+            bordercolor="#2f2f2f",
+        )
+        style.map("Asset.TButton", background=[("active", "#2f2f2f"), ("pressed", "#2f2f2f")])
+        style.configure("AssetPrimary.TButton", padding=(14, 8), background="#60a5fa", foreground="#ffffff")
+        style.map("AssetPrimary.TButton", background=[("active", "#3b82f6")])
+        style.configure(
+            "AssetReviewImage.TLabel",
             background="#000000",
             foreground="#F5F5F5",
             padding=12,
             anchor="center",
+        )
+        style.configure(
+            "AssetReview.TLabelframe",
+            background="#111111",
+            bordercolor="#2f2f2f",
+            relief="solid",
+            borderwidth=1,
+        )
+        style.configure(
+            "AssetReview.TLabelframe.Label",
+            background="#111111",
+            foreground="#a3a3a3",
+            font=("Segoe UI", 10, "bold"),
+        )
+        style.configure("AssetReview.TFrame", background="#111111")
+        style.configure("AssetReview.TLabel", background="#111111", foreground="#f5f5f5")
+        style.configure("AssetReviewMuted.TLabel", background="#111111", foreground="#a3a3a3")
+        style.configure(
+            "AssetReview.TEntry",
+            fieldbackground="#000000",
+            foreground="#f5f5f5",
+            insertcolor="#f5f5f5",
+            bordercolor="#2f2f2f",
         )
         style.configure(
             "Asset.Horizontal.TProgressbar",
@@ -92,8 +128,13 @@ class AccountAssetWindow:
             value=str(project_root / ".fgo-assistant" / "account-assets.json")
         )
         self.initial_stage = initial_stage
+        self.sync_craft_essence_catalog = sync_craft_essence_catalog
         self.stage_id = StringVar(value=initial_stage or "")
         self.pages = IntVar(value=0)
+        # Every inventory reader uses the same full-sweep behavior: it
+        # scrolls until the visible page repeats, then stops.  The page value
+        # is only an upper safety cap, never a user-required manual step.
+        self.ce_auto_scroll = IntVar(value=1)
         self.instructions = StringVar(value="")
         self.ce_progress = DoubleVar(value=0.0)
         self.ce_progress_text = StringVar(value="概念礼装采集尚未开始。")
@@ -107,6 +148,10 @@ class AccountAssetWindow:
         self.profile: AccountAssetProfile | None = None
         self._form()
         self._load_profile()
+        if self.sync_craft_essence_catalog:
+            # The container must finish construction before a background
+            # sync can report progress into the shared Scan workspace.
+            self.window.after_idle(self._sync_ce_catalog)
 
     def _row(self, parent: Frame, label: str, variable: StringVar, *, file: bool = False) -> None:
         row = Frame(parent)
@@ -119,7 +164,7 @@ class AccountAssetWindow:
             )
 
     def _form(self) -> None:
-        form = ttk.Frame(self.window, padding=(22, 18))
+        form = ttk.Frame(self.window, style="Asset.TFrame", padding=(22, 18))
         form.pack(fill=X)
         self._row(form, "ADB 路径", self.adb_path)
         self._row(form, "设备 serial", self.serial)
@@ -149,8 +194,11 @@ class AccountAssetWindow:
         ).pack(fill=X, pady=(4, 8))
         buttons = Frame(form)
         buttons.pack(fill=X)
+        Button(buttons, text="同步 Mooncell 礼装图鉴", command=self._sync_ce_catalog).pack(side=LEFT)
+        Button(buttons, text="同步后扫描至末页", command=self._sync_then_scan_ce).pack(
+            side=LEFT, padx=6
+        )
         Button(buttons, text="扫描当前阶段", command=self._scan).pack(side=LEFT)
-        Button(buttons, text="同步 Mooncell 礼装图鉴", command=self._sync_ce_catalog).pack(side=LEFT, padx=6)
         Button(buttons, text="保存校准截图", command=self._capture_calibration).pack(
             side=LEFT, padx=6
         )
@@ -158,43 +206,71 @@ class AccountAssetWindow:
         Button(buttons, text="关闭", command=self.window.destroy).pack(side=LEFT)
         # The main Scan workspace owns the single shared progress bar.  This
         # embedded service reports into it instead of rendering a duplicate.
-        self.output = Text(self.window, wrap="word", relief="flat", background="#F8FAFC")
+        self.output = Text(
+            self.window,
+            wrap="word",
+            relief="flat",
+            background="#050505",
+            foreground="#f5f5f5",
+            insertbackground="#f5f5f5",
+            selectbackground="#60a5fa",
+            selectforeground="#ffffff",
+        )
         self.output.pack(fill=BOTH, expand=True, padx=22, pady=(0, 18))
-        review = ttk.LabelFrame(self.window, text="概念礼装低置信度确认", padding=12)
+        review = ttk.LabelFrame(
+            self.window,
+            text="概念礼装低置信度确认",
+            padding=12,
+            style="AssetReview.TLabelframe",
+        )
         review.pack(fill=X, padx=22, pady=(0, 18))
         review.columnconfigure(1, weight=1)
         self.ce_review_image = ttk.Label(
-            review, text="暂无待确认礼装", anchor="center", width=22, style="AssetReview.TLabel"
+            review, text="暂无待确认礼装", anchor="center", width=22, style="AssetReviewImage.TLabel"
         )
         self.ce_review_image.grid(row=0, column=0, rowspan=4, sticky="nsw", padx=(0, 16))
-        details = ttk.Frame(review)
+        details = ttk.Frame(review, style="AssetReview.TFrame")
         details.grid(row=0, column=1, sticky="nsew")
         details.columnconfigure(1, weight=1)
         self.ce_review_info = StringVar(
             value="扫描概念礼装后，无法可靠读取的身份或等级会在这里逐项等待确认。"
         )
         ttk.Label(
-            details, textvariable=self.ce_review_info, anchor="w", justify="left", wraplength=720
+            details,
+            textvariable=self.ce_review_info,
+            anchor="w",
+            justify="left",
+            wraplength=720,
+            style="AssetReviewMuted.TLabel",
         ).grid(row=0, column=0, columnspan=4, sticky="ew")
-        ttk.Label(details, text="搜索礼装", width=11, anchor="w").grid(
+        ttk.Label(details, text="搜索礼装", width=11, anchor="w", style="AssetReview.TLabel").grid(
             row=1, column=0, sticky="w", pady=(10, 0)
         )
-        ttk.Entry(details, textvariable=self.ce_review_search).grid(
+        ttk.Entry(details, textvariable=self.ce_review_search, style="AssetReview.TEntry").grid(
             row=1, column=1, sticky="ew", pady=(10, 0)
         )
-        ttk.Label(details, text="等级", width=7, anchor="w").grid(
+        ttk.Label(details, text="等级", width=7, anchor="w", style="AssetReview.TLabel").grid(
             row=1, column=2, sticky="w", padx=(12, 0), pady=(10, 0)
         )
-        ttk.Entry(details, textvariable=self.ce_review_level, width=12).grid(
+        ttk.Entry(details, textvariable=self.ce_review_level, width=12, style="AssetReview.TEntry").grid(
             row=1, column=3, sticky="w", pady=(10, 0)
         )
         self.ce_review_matches = __import__("tkinter").Listbox(
-            details, height=5, exportselection=False, activestyle="none"
+            details,
+            height=5,
+            exportselection=False,
+            activestyle="none",
+            background="#000000",
+            foreground="#f5f5f5",
+            selectbackground="#60a5fa",
+            selectforeground="#ffffff",
+            highlightbackground="#2f2f2f",
+            highlightcolor="#60a5fa",
         )
         self.ce_review_matches.grid(row=2, column=0, columnspan=4, sticky="ew", pady=(8, 0))
         self.ce_review_matches.bind("<<ListboxSelect>>", self._select_ce_review_match)
         self.ce_review_search.trace_add("write", self._refresh_ce_review_matches)
-        actions = ttk.Frame(details)
+        actions = ttk.Frame(details, style="AssetReview.TFrame")
         actions.grid(row=3, column=0, columnspan=4, sticky="ew", pady=(10, 0))
         ttk.Button(actions, text="确认候选", style="Asset.TButton", command=self._confirm_suggested_ce_review).pack(
             side=LEFT
@@ -242,9 +318,15 @@ class AccountAssetWindow:
     def _show_instructions(self, _: object | None = None) -> None:
         if self.profile and self.stage_id.get() in self.profile.stages:
             stage = self.profile.stages[self.stage_id.get()]
+            is_craft_essence = stage.id == "craft_essences"
             self.instructions.set(
                 f"进入“{stage.label}”后再开始。{stage.instructions} "
                 f"页面锚点：{stage.screen_template}。"
+                + (
+                    "将自动逐页扫描，检测到重复页面即视为末页并停止。"
+                    if is_craft_essence
+                    else ""
+                )
             )
 
     def _scan(self) -> None:
@@ -267,6 +349,15 @@ class AccountAssetWindow:
         templates = Path(self.templates.get())
         output = Path(self.output_path.get())
         if stage_id == "craft_essences":
+            if not self._ce_catalog_names():
+                self.task_gate.release("账号资产扫描")
+                messagebox.showinfo(
+                    "需要礼装图鉴",
+                    "礼装图鉴尚未准备。请先点击“同步 Mooncell 礼装图鉴”，"
+                    "同步完成后再扫描，这样低置信度礼装才能在下方选择并确认。",
+                    parent=self.window,
+                )
+                return
             self.ce_progress.set(0.0)
             self.ce_progress_text.set("正在连接模拟器并确认概念礼装列表页面…")
             self.ce_completion.set("扫描中：页面重复或达到上限时会自动结束。")
@@ -288,12 +379,16 @@ class AccountAssetWindow:
                     self.project_root,
                     self.project_root / ".fgo-assistant" / "assets-review",
                 )
+                # The configured number is only a safety ceiling.  A craft
+                # essence scan must behave like servant/material/skill scans:
+                # carry on until the first repeated page proves the end.
+                requested_pages = page_count or (200 if stage_id == "craft_essences" else None)
                 snapshot, path = scanner.scan_and_save(
                     ADBClient(adb_path, serial, emulator=self.emulator),
                     profile,
                     stage_id,
                     output,
-                    pages=page_count or None,
+                    pages=requested_pages,
                     progress=(
                         lambda page, total, found: self._set_ce_progress(
                             page / max(total, 1) * 100,
@@ -386,13 +481,50 @@ class AccountAssetWindow:
                 self.task_gate.release("Mooncell 礼装图鉴同步")
         threading.Thread(target=work, daemon=True).start()
 
+    def _sync_then_scan_ce(self) -> None:
+        """Make the intended one-click CE workflow explicit in the Scan page."""
+        self.stage_id.set("craft_essences")
+        self._show_instructions()
+        if self._ce_catalog_names():
+            self._scan()
+            return
+        if not self.task_gate.acquire("Mooncell 礼装图鉴同步"):
+            messagebox.showinfo("任务正在运行", f"请先停止或等待：{self.task_gate.active}", parent=self.window)
+            return
+        catalog = self.project_root / "assets" / "craft_essence_catalog"
+        self._set_ce_progress(2.0, "正在同步 Mooncell 概念礼装图鉴…")
+        self.ce_completion.set("同步完成后将自动开始概念礼装全页扫描。")
+        self._append("开始同步 Mooncell 概念礼装图鉴；完成后自动扫描至末页。")
+
+        def work() -> None:
+            try:
+                records = MooncellCraftEssenceCatalogSync(catalog).sync(
+                    progress=lambda index, total, name: self._set_ce_progress(
+                        index / max(total, 1) * 100, f"正在同步图鉴 {index}/{total}：{name}"
+                    )
+                )
+                self._post(f"礼装图鉴同步完成：{len(records)} 张本地参考图。")
+                self.window.after(0, self._scan)
+            except Exception as error:  # noqa: BLE001
+                self._set_ce_progress(0.0, "Mooncell 概念礼装图鉴同步失败。")
+                self._post(f"礼装图鉴同步失败：{error}")
+            finally:
+                self.task_gate.release("Mooncell 礼装图鉴同步")
+
+        threading.Thread(target=work, daemon=True).start()
+
     def _show_ce_review(self) -> None:
         if not self.ce_review_items:
             self.ce_review_info.set("没有待确认的概念礼装。")
             self.ce_review_image.configure(image="", text="暂无待确认礼装")
             return
         _, _, fingerprint, identity, level = self.ce_review_items[self.ce_review_index]
-        self.ce_review_info.set(f"{self.ce_review_index + 1}/{len(self.ce_review_items)} · 指纹 {fingerprint} · 身份：{identity or '待确认'} · 等级：{level or '待确认'}")
+        catalog_ready = bool(self._ce_catalog_names())
+        suffix = "" if catalog_ready else " · 礼装图鉴未同步，无法确认候选"
+        self.ce_review_info.set(
+            f"{self.ce_review_index + 1}/{len(self.ce_review_items)} · 指纹 {fingerprint} · "
+            f"身份：{identity or '待确认'} · 等级：{level or '待确认'}{suffix}"
+        )
         self.ce_review_id.set(str(identity or ""))
         self.ce_review_level.set(str(level or ""))
         path = self.project_root / ".fgo-assistant" / "assets-review" / "craft_essences" / "identity" / f"{fingerprint}.png"
@@ -436,6 +568,13 @@ class AccountAssetWindow:
 
     def _confirm_selected_ce_review(self) -> None:
         """Require an explicit catalogue-list selection before confirming."""
+        if not self._ce_catalog_names():
+            messagebox.showinfo(
+                "需要礼装图鉴",
+                "请先点击“同步 Mooncell 礼装图鉴”。同步完成后，候选列表会出现在这里。",
+                parent=self.window,
+            )
+            return
         selected = self.ce_review_matches.curselection()
         if not selected:
             messagebox.showinfo("请选择礼装", "请先在候选列表中点击正确的 Mooncell 礼装名称。", parent=self.window)

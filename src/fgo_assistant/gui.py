@@ -5,6 +5,7 @@ import threading
 import tkinter as tk
 import os
 import json
+import ctypes
 from dataclasses import replace
 from pathlib import Path
 from tkinter import (
@@ -31,6 +32,7 @@ from PIL import Image, ImageTk
 
 from .account_scan import RosterScanner, ScanLayout
 from .adb import ADBClient
+from .cleanup import CleanupManager, format_size
 from .cultivation import CultivationGoal, CultivationPlanner, FarmingSource, LevelTarget, MaterialAmount, load_cultivation_goals
 from .cultivation_review import CultivationReviewStore
 from .engine import AutomationRunner
@@ -121,6 +123,9 @@ class AssistantApp:
         self.run_count = IntVar(value=1)
         self.live_mode = IntVar(value=0)
         self.inventory_complete = IntVar(value=0)
+        # ADB works against the emulator service, not the foreground window.
+        # Keep scans quiet by default so list swipes do not distract the user.
+        self.background_scan = IntVar(value=1)
         self.snapshot = None
         self.material_snapshot: MaterialSnapshot | None = None
         self.skill_training_snapshots: dict[str, SkillTrainingSnapshot] = {}
@@ -173,6 +178,7 @@ class AssistantApp:
         self.cultivation_review_stage = StringVar(value="")
         self.cultivation_review_ap = StringVar(value="40")
         self.cultivation_review_yield = StringVar(value="1")
+        self.advanced_settings_visible = False
         self._training_state_loaded = False
         self._form_new()
         self.root.after(150, self._drain_events)
@@ -418,6 +424,26 @@ class AssistantApp:
         output_scroll.grid(row=1, column=1, sticky="ns")
         self.output.configure(yscrollcommand=output_scroll.set)
 
+        # This is deliberately outside the scrolling body.  Every scan,
+        # including the in-place craft-essence reader below, reports through
+        # this *single* bar.  Keeping it fixed avoids the old behaviour where
+        # the bar updated correctly but was scrolled out of view as soon as a
+        # service opened its result/review panel.
+        progress_card = ttk.LabelFrame(assets_tab, text="唯一任务进度", padding=12)
+        progress_card.pack(fill=X, padx=16, pady=(0, 8))
+        progress_heading = ttk.Frame(progress_card)
+        progress_heading.pack(fill=X)
+        ttk.Label(progress_heading, textvariable=self.progress_title, style="Section.TLabel").pack(side=LEFT)
+        ttk.Label(progress_heading, textvariable=self.progress_detail, style="Muted.TLabel").pack(
+            side=LEFT, padx=(12, 0)
+        )
+        ttk.Progressbar(progress_card, variable=self.progress_value, maximum=100).pack(fill=X, pady=(8, 0))
+        pending_row = ttk.Frame(progress_card)
+        pending_row.pack(fill=X, pady=(10, 0))
+        ttk.Label(pending_row, textvariable=self.pending_text, style="Muted.TLabel").pack(side=LEFT)
+        ttk.Button(pending_row, text="打开待确认目录", command=self._open_review_dir).pack(side=RIGHT)
+        ttk.Button(pending_row, text="清除无效候选", command=self._discard_invalid_review).pack(side=RIGHT, padx=6)
+
         canvas = tk.Canvas(assets_tab, highlightthickness=0, borderwidth=0)
         scrollbar = ttk.Scrollbar(assets_tab, orient="vertical", command=canvas.yview)
         scroll_body = ttk.Frame(canvas)
@@ -437,8 +463,16 @@ class AssistantApp:
             "<MouseWheel>",
             lambda event: canvas.yview_scroll(-int(event.delta / 120), "units"),
         )
-        advanced = ttk.LabelFrame(scroll_body, text="扫描与养成数据", padding=14)
-        advanced.pack(fill=X)
+        debug_bar = ttk.Frame(scroll_body)
+        debug_bar.pack(fill=X)
+        self.advanced_settings_button = ttk.Button(
+            debug_bar,
+            text="调试与高级设置  ▸",
+            command=self._toggle_advanced_settings,
+        )
+        self.advanced_settings_button.pack(anchor="w")
+        advanced = ttk.LabelFrame(scroll_body, text="调试与高级设置", padding=14)
+        self.advanced_settings = advanced
         self._row(advanced, "角色扫描布局", self.scan_layout, browse=True)
         self._row(advanced, "角色头像目录", self.catalog_dir, browse=True)
         self._row(advanced, "账号练度配置", self.profile, browse=True)
@@ -458,8 +492,13 @@ class AssistantApp:
         ttk.Checkbutton(scan_options, text="材料库已完整覆盖", variable=self.inventory_complete).pack(
             side=RIGHT
         )
-        self.service_buttons = ttk.Frame(advanced)
-        self.service_buttons.pack(fill=X, pady=(12, 0))
+        ttk.Checkbutton(
+            scan_options,
+            text="后台静默扫描（不置顶模拟器）",
+            variable=self.background_scan,
+        ).pack(side=RIGHT, padx=(0, 14))
+        self.service_buttons = ttk.Frame(scroll_body)
+        self.service_buttons.pack(fill=X, pady=(14, 0))
         ttk.Button(self.service_buttons, text="扫描从者至末页", command=self._scan).pack(side=LEFT)
         ttk.Button(self.service_buttons, text="同步 Mooncell 参考", command=self._sync_servant_catalog).pack(side=LEFT, padx=6)
         ttk.Button(self.service_buttons, text="扫描材料至末页", command=self._scan_materials).pack(
@@ -468,26 +507,22 @@ class AssistantApp:
         ttk.Button(self.service_buttons, text="同步 Mooncell 材料", command=self._sync_material_catalog).pack(side=LEFT)
         ttk.Button(
             self.service_buttons,
+            text="同步 Mooncell 礼装资料",
+            command=self._sync_craft_essence_catalog,
+        ).pack(side=LEFT, padx=6)
+        ttk.Button(
+            self.service_buttons,
             text="扫描概念礼装",
             style="Accent.TButton",
             command=self._open_craft_essence_scanner,
         ).pack(side=LEFT, padx=6)
         ttk.Button(self.service_buttons, text="扫描从者技能至末页", style="Accent.TButton", command=lambda: self._scan_skill_training("skills")).pack(side=LEFT, padx=6)
         ttk.Button(self.service_buttons, text="扫描追加技能至末页", style="Accent.TButton", command=lambda: self._scan_skill_training("append")).pack(side=LEFT, padx=6)
-        progress_card = ttk.LabelFrame(scroll_body, text="唯一任务进度", padding=12)
-        progress_card.pack(fill=X, pady=(14, 0))
-        progress_heading = ttk.Frame(progress_card)
-        progress_heading.pack(fill=X)
-        ttk.Label(progress_heading, textvariable=self.progress_title, style="Section.TLabel").pack(side=LEFT)
-        ttk.Label(progress_heading, textvariable=self.progress_detail, style="Muted.TLabel").pack(
-            side=LEFT, padx=(12, 0)
-        )
-        ttk.Progressbar(progress_card, variable=self.progress_value, maximum=100).pack(fill=X, pady=(8, 0))
-        pending_row = ttk.Frame(progress_card)
-        pending_row.pack(fill=X, pady=(10, 0))
-        ttk.Label(pending_row, textvariable=self.pending_text, style="Muted.TLabel").pack(side=LEFT)
-        ttk.Button(pending_row, text="打开待确认目录", command=self._open_review_dir).pack(side=RIGHT)
-        ttk.Button(pending_row, text="清除无效候选", command=self._discard_invalid_review).pack(side=RIGHT, padx=6)
+        ttk.Button(
+            self.service_buttons,
+            text="清理无用文件",
+            command=self._clean_generated_files,
+        ).pack(side=LEFT, padx=6)
         review = ttk.LabelFrame(scroll_body, text="低置信度从者确认", padding=12)
         review.pack(fill=X, pady=(14, 0))
         review.columnconfigure(1, weight=1)
@@ -640,7 +675,6 @@ class AssistantApp:
         ttk.Label(confirmed, textvariable=self.training_data_status, style="Muted.TLabel", wraplength=960).pack(anchor="w")
         confirmed_actions = ttk.Frame(confirmed)
         confirmed_actions.pack(fill=X, pady=(10, 0))
-        ttk.Button(confirmed_actions, text="刷新已确认数据", command=self._reload_training_servants).pack(side=LEFT)
         ttk.Button(confirmed_actions, text="前往扫描", style="Accent.TButton", command=self._show_scan).pack(side=LEFT, padx=8)
         ttk.Label(
             confirmed_actions,
@@ -786,6 +820,17 @@ class AssistantApp:
         """Open the only scanning workspace without duplicating its controls."""
         self.assets_tab.tkraise()
         self._scroll_assets_to(self.service_buttons)
+
+    def _toggle_advanced_settings(self) -> None:
+        """Show path and layout controls only when manual debugging needs them."""
+        self.advanced_settings_visible = not self.advanced_settings_visible
+        if self.advanced_settings_visible:
+            self.advanced_settings.pack(fill=X, pady=(10, 0), before=self.service_buttons)
+            self.advanced_settings_button.configure(text="调试与高级设置  ▾")
+            self._scroll_assets_to(self.advanced_settings)
+        else:
+            self.advanced_settings.pack_forget()
+            self.advanced_settings_button.configure(text="调试与高级设置  ▸")
 
     def _scan_roster_from_cultivation(self) -> None:
         self._scroll_assets_to(self.service_buttons)
@@ -1380,6 +1425,30 @@ class AssistantApp:
         review_dir = self.project_root / ".fgo-assistant" / "roster-review"
         review_dir.mkdir(parents=True, exist_ok=True)
         os.startfile(str(review_dir))
+
+    def _clean_generated_files(self) -> None:
+        """Preview and remove only regenerated caches and developer artifacts."""
+        manager = CleanupManager(self.project_root)
+        report = manager.inspect()
+        if not report.items:
+            messagebox.showinfo("清理无用文件", "没有发现可安全清理的生成文件。")
+            return
+        protected = "已确认的从者、材料、技能、礼装资料和当前快照不会被删除。"
+        if not messagebox.askyesno(
+            "清理无用文件",
+            f"{report.summary()}\n\n"
+            "将删除历史打包文件、调试截图、测试缓存，以及可重新从 Mooncell 同步的图鉴。\n"
+            f"{protected}\n\n是否立即清理？",
+        ):
+            return
+        try:
+            cleaned = manager.clean(report)
+        except OSError as error:
+            messagebox.showerror("清理失败", str(error))
+            return
+        detail = f"已清理 {cleaned.count} 项，释放约 {format_size(cleaned.size_bytes)}。"
+        self.events.put(detail)
+        messagebox.showinfo("清理完成", detail)
 
     def _discard_invalid_review(self) -> None:
         if not messagebox.askyesno("清除无效候选", "将删除所有尚未确认的候选头像；已确认的学习样本会保留。是否继续？"):
@@ -1983,7 +2052,17 @@ class AssistantApp:
         self._scroll_assets_to(self.service_host)
         self._open_asset_scanner_stage("craft_essences")
 
-    def _open_asset_scanner_stage(self, initial_stage: str | None = None) -> None:
+    def _sync_craft_essence_catalog(self) -> None:
+        """Open the CE service in-place and run its Mooncell catalogue sync."""
+        self._scroll_assets_to(self.service_host)
+        self._open_asset_scanner_stage("craft_essences", sync_craft_essence_catalog=True)
+
+    def _open_asset_scanner_stage(
+        self,
+        initial_stage: str | None = None,
+        *,
+        sync_craft_essence_catalog: bool = False,
+    ) -> None:
         from .asset_scan_window import AccountAssetWindow
 
         def report(value: float, detail: str) -> None:
@@ -1994,7 +2073,7 @@ class AssistantApp:
             for child in tuple(self.service_host.winfo_children()):
                 child.destroy()
             self.assets_tab.tkraise()
-            AccountAssetWindow(self.root, self.project_root, adb_path=self.adb_path.get(), serial=self.serial.get(), templates=self.template_dir.get(), task_gate=self.task_gate, progress_report=report, container=self.service_host, emulator="leidian" if self.emulator.get() != "MuMu" else "mumu", initial_stage=initial_stage)
+            AccountAssetWindow(self.root, self.project_root, adb_path=self.adb_path.get(), serial=self.serial.get(), templates=self.template_dir.get(), task_gate=self.task_gate, progress_report=report, container=self.service_host, emulator="leidian" if self.emulator.get() != "MuMu" else "mumu", initial_stage=initial_stage, sync_craft_essence_catalog=sync_craft_essence_catalog)
             return
         AccountAssetWindow(
             self.root,
@@ -2006,6 +2085,7 @@ class AssistantApp:
             progress_report=report,
             emulator="leidian" if self.emulator.get() != "MuMu" else "mumu",
             initial_stage=initial_stage,
+            sync_craft_essence_catalog=sync_craft_essence_catalog,
         )
 
     def _launch_task(self, name: str, work) -> None:
@@ -2018,6 +2098,8 @@ class AssistantApp:
             return
         self.stop_event.clear()
         self.events.put(f"__status__:运行中 · {name}")
+        if self.background_scan.get() and "扫描" in name:
+            self.root.after_idle(self._enter_quiet_background)
 
         def guarded() -> None:
             try:
@@ -2027,6 +2109,42 @@ class AssistantApp:
                 self.events.put("__status__:就绪")
 
         threading.Thread(target=guarded, daemon=True).start()
+
+    def _enter_quiet_background(self) -> None:
+        """Minimise our window without bringing the emulator to the foreground.
+
+        ADB's ``screencap``/``input`` protocol works while LDPlayer is
+        minimised or covered.  The old flow left both windows visible, so
+        every list swipe was distracting even though it never needed focus.
+        """
+        try:
+            self.root.iconify()
+            # If an emulator implementation has shown a top-level window,
+            # minimise it too.  No click or activation is sent to that window;
+            # screen capture and list input continue through ADB in the
+            # background.  Failure on a non-Windows platform is harmless.
+            if os.name == "nt":
+                user32 = ctypes.windll.user32
+                SW_MINIMIZE = 6
+                # LDPlayer normally uses a title containing this label.  The
+                # title lookup only minimises an already existing window; it
+                # never activates or moves focus to the emulator.
+                @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+                def minimise_ldplayer(hwnd, _lparam):
+                    if not user32.IsWindowVisible(hwnd):
+                        return True
+                    length = user32.GetWindowTextLengthW(hwnd)
+                    if length <= 0:
+                        return True
+                    title = ctypes.create_unicode_buffer(length + 1)
+                    user32.GetWindowTextW(hwnd, title, len(title))
+                    if any(token in title.value.lower() for token in ("雷电模拟器", "ldplayer", "dnplayer")):
+                        user32.ShowWindow(hwnd, SW_MINIMIZE)
+                    return True
+
+                user32.EnumWindows(minimise_ldplayer, 0)
+        except Exception:  # noqa: BLE001 - quiet mode must never block a scan
+            pass
 
     def _runtime_evidence_dir(self) -> Path:
         path = self.project_root / ".fgo-assistant" / "runtime-review"
@@ -2277,6 +2395,14 @@ class AssistantApp:
 
         def work() -> None:
             try:
+                FgoScanNavigator(
+                    self._client(),
+                    Path(self.template_dir.get()),
+                    report=lambda message: self.events.put(
+                        f"__progress__:account scan|5|{message}"
+                    ),
+                ).open("servants")
+                self.events.put("__progress__:account scan|12|servant list confirmed; reading cards")
                 self.events.put("__progress__:账号扫描|5|正在确认从者一览页面")
                 self.events.put(f"开始扫描账号：{pages} 页。")
                 def progress(page: int, total: int, found: int, pending: int) -> None:
@@ -2345,6 +2471,10 @@ class AssistantApp:
                     scroll=pages > 1,
                     inventory_confirmed_complete=inventory_complete,
                     stop_event=self.stop_event,
+                    progress=lambda page, total, found, pending: self.events.put(
+                        f"__progress__:材料扫描|{min(95, 5 + 90 * page / max(total, 1)):.0f}|"
+                        f"第 {page} 页：读取 {found} 个道具，待确认 {pending} 个；遇末页自动停止"
+                    ),
                 )
                 stock = self.material_snapshot.stock_by_material()
                 pending = self._material_review_store().queue_hits(self.material_snapshot.hits)
@@ -2391,7 +2521,7 @@ class AssistantApp:
                     client, layout, kind, pages=selected_pages, scroll=selected_pages > 1,
                     stop_event=self.stop_event,
                     progress=lambda page, total, found, pending: self.events.put(
-                        f"__progress__:{kind_label}扫描|{5 + 90 * page / max(total, 1):.0f}|"
+                        f"__progress__:{kind_label}扫描|{min(95, 5 + 90 * page / max(selected_pages, 1)):.0f}|"
                         f"第 {page} 页：读取 {found} 张，待确认 {pending} 张；遇末页自动停止"
                     ),
                 )

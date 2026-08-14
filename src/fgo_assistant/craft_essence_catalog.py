@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import cv2
@@ -36,27 +37,59 @@ class MooncellCraftEssenceCatalogSync:
             if not continuation:
                 break
         self.catalog_dir.mkdir(parents=True, exist_ok=True)
-        ready: list[Path] = []
-        for index, name in enumerate(dict.fromkeys(names), 1):
+        expected = list(dict.fromkeys(names))
+        def fetch(name: str) -> tuple[str, bool]:
             if any(character in name for character in "\\/:*?\"<>|\0"):
-                continue
+                return name, False
             output = self.catalog_dir / f"{name}.png"
-            if not output.exists():
-                try:
-                    image = cv2.imdecode(
-                        np.frombuffer(self.mooncell.download_bytes(self.mooncell.page_image_url(name)), dtype=np.uint8),
-                        cv2.IMREAD_GRAYSCALE,
-                    )
-                    if image is not None:
-                        cv2.imencode(".png", image)[1].tofile(str(output))
-                except Exception:  # A missing reference stays reviewable, not guessed.
-                    continue
             if output.exists():
-                ready.append(output)
-            if progress:
-                progress(index, len(names), name)
+                return name, True
+            try:
+                image = cv2.imdecode(
+                    np.frombuffer(
+                        self.mooncell.download_bytes(self.mooncell.page_image_url(name)),
+                        dtype=np.uint8,
+                    ),
+                    cv2.IMREAD_GRAYSCALE,
+                )
+                if image is not None:
+                    cv2.imencode(".png", image)[1].tofile(str(output))
+            except Exception:  # Keep the failed item visible in the manifest.
+                return name, False
+            return name, output.exists()
+
+        ready_names: set[str] = set()
+        failed: list[str] = []
+        # Public reference downloads are independent.  A small bounded pool
+        # makes the initial 2k+ CE catalogue practical without overwhelming
+        # Mooncell or blocking the GUI thread.
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            futures = {pool.submit(fetch, name): name for name in expected}
+            for index, future in enumerate(as_completed(futures), 1):
+                name = futures[future]
+                try:
+                    _name, downloaded = future.result()
+                except Exception:
+                    downloaded = False
+                if downloaded:
+                    ready_names.add(name)
+                else:
+                    failed.append(name)
+                if progress:
+                    progress(index, len(expected), name)
+        ready = [self.catalog_dir / f"{name}.png" for name in expected if name in ready_names]
         (self.catalog_dir / "catalog.json").write_text(
-            json.dumps({"schema_version": 1, "craft_essences": [path.stem for path in ready]}, ensure_ascii=False, indent=2),
+            json.dumps(
+                {
+                    "schema_version": 2,
+                    "source_category": self.CATEGORY,
+                    "expected_craft_essences": expected,
+                    "craft_essences": [path.stem for path in ready],
+                    "missing_craft_essences": failed,
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
             encoding="utf-8",
         )
         return tuple(ready)

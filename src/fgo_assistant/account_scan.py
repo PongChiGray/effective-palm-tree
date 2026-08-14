@@ -257,9 +257,16 @@ class RosterScanner:
         # scroll.  Match only its stable header band against the stable header
         # band on the current screen; card rows below it are intentionally
         # allowed to change.
-        header_height = min(round(gray.shape[0] * 0.23), template.shape[0])
-        template = template[:header_height, :]
-        gray = gray[:header_height, :]
+        # A compact navigation anchor is already a cropped header region.
+        # Keep its original height and search that stable region within the
+        # current header; full-screen legacy anchors still use their top band.
+        if template.shape[0] < round(gray.shape[0] * 0.23):
+            header_height = round(gray.shape[0] * 0.23)
+            gray = gray[:header_height, :]
+        else:
+            header_height = min(round(gray.shape[0] * 0.23), template.shape[0])
+            template = template[:header_height, :]
+            gray = gray[:header_height, :]
         if template.shape[0] > gray.shape[0] or template.shape[1] > gray.shape[1]:
             return 0.0
         score = float(cv2.matchTemplate(gray, template, cv2.TM_CCOEFF_NORMED).max())

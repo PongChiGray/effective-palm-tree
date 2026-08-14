@@ -41,9 +41,14 @@ class FgoScanNavigator:
     _ENHANCE_CRAFT_ESSENCE = (1200, 590)
     _SELECT_LIST = (245, 480)
     _CLOSE = (115, 50)
+    # Calibrated against the center of the FGO news window's upper-right X.
+    # The decorative border accepts a visual hit but not always a game tap, so
+    # do not use the wider button's edge coordinate here.
+    _CLOSE_MODAL = (1545, 42)
     _MENU_SCROLL_START = (1500, 700)
     _MENU_SCROLL_END = (1500, 180)
     _ENHANCE_APPEND = (1200, 420)
+    _MAX_BACK_STEPS = 8
 
     def __init__(
         self,
@@ -62,7 +67,22 @@ class FgoScanNavigator:
         """Open *target* from the FGO home page and verify its list page."""
 
         self._require_resolution()
-        self.report("正在从游戏主页打开扫描入口…")
+        target_template = {
+            "servants": "nav_servant_list",
+            "materials": "nav_item_list",
+            "skills": "nav_skill_list",
+            "append": "nav_append_list",
+            "craft_essences": "nav_craft_essence_list",
+        }[target]
+        if self._is_visible(target_template, self._threshold_for(target_template)):
+            self.report("已位于目标扫描列表，直接开始采集…")
+            return
+        self._return_to_home()
+        # FGO can schedule the news panel a fraction of a second after the
+        # homepage becomes visible.  Waiting for this short settle period
+        # prevents the next menu tap from landing behind that panel.
+        self._dismiss_home_overlays()
+        self.report("已回到游戏主页，正在打开扫描入口…")
         if target == "materials":
             self._open_materials()
         elif target == "servants":
@@ -93,9 +113,14 @@ class FgoScanNavigator:
     def _wait_for(self, template: str) -> None:
         deadline = time.monotonic() + self.timeout_seconds
         best_score = 0.0
+        # Some page headers contain a rotating event notice.  Route anchors
+        # deliberately omit it, but anti-aliased transition frames still
+        # produce scores around 70%; use the same guarded lower threshold for
+        # those known navigation pages only.
+        threshold = self._threshold_for(template)
         while time.monotonic() < deadline:
             screen = self.client.screenshot()
-            match = self.vision.find(screen, template, threshold=0.76)
+            match = self.vision.find(screen, template, threshold=threshold)
             if match is not None:
                 return
             # A lower threshold is only used for diagnostics, never success.
@@ -108,7 +133,85 @@ class FgoScanNavigator:
             "请回到 FGO 主页后重试。"
         )
 
+    @staticmethod
+    def _threshold_for(template: str) -> float:
+        return 0.68 if template in {"nav_servant_stage", "nav_servant_list"} else 0.76
+
+    def _is_visible(self, template: str, threshold: float = 0.70) -> bool:
+        return self.vision.find(self.client.screenshot(), template, threshold=threshold) is not None
+
+    def _at_home(self) -> bool:
+        """Identify the collapsed homepage menu before tapping any route."""
+        return self._is_visible("nav_home_menu_button", 0.76)
+
+    def _return_to_home(self) -> None:
+        """Press FGO's upper-left back button until the homepage menu appears.
+
+        FGO has several nested read-only screens (item list → My Room → home,
+        enhancement list → enhancement menu → home, etc.).  A scan must be
+        usable from any of them, rather than telling the player to unwind the
+        stack manually.  Each press is observed and bounded; if an unrelated
+        modal ignores the close button we stop before tapping arbitrary UI.
+        """
+        if self._at_home() or self._is_visible("nav_main_menu", 0.76):
+            return
+        for step in range(1, self._MAX_BACK_STEPS + 1):
+            # Login/news overlays have a top-right × and can reappear after a
+            # normal back navigation.  Identify it first; the regular FGO
+            # close button remains top-left on every inventory page.
+            is_news = self._is_visible("nav_game_news_close", 0.78)
+            point = self._CLOSE_MODAL if is_news else self._CLOSE
+            label = "右上角公告关闭" if is_news else "左上角退出"
+            self.report(f"当前不在主页，点击{label}返回主页（{step}/{self._MAX_BACK_STEPS}）…")
+            self.client.tap(*point)
+            deadline = time.monotonic() + 2.5
+            while time.monotonic() < deadline:
+                if self._at_home() or self._is_visible("nav_main_menu", 0.76):
+                    return
+                time.sleep(0.25)
+        raise NavigationError(
+            "已连续点击左上角退出仍未识别到 FGO 主页菜单。"
+            "已停止，未继续点击其他区域；请关闭阻挡弹窗后重试。"
+        )
+
+    def _dismiss_home_overlays(self) -> None:
+        """Close delayed announcement panels without guessing at their UI.
+
+        The CN client may show the homepage for one frame and then animate a
+        "game news" window on top of it.  This made navigation look successful
+        in logs but made the following menu tap ineffective.  Only the
+        calibrated, visually verified top-right close is used here.
+        """
+        deadline = time.monotonic() + 2.0
+        closed = False
+        while time.monotonic() < deadline:
+            if self._is_visible("nav_game_news_close", 0.78):
+                self.report("检测到主页公告，关闭后继续打开扫描入口…")
+                self.client.tap(*self._CLOSE_MODAL)
+                closed = True
+                close_deadline = time.monotonic() + 2.5
+                while time.monotonic() < close_deadline:
+                    if not self._is_visible("nav_game_news_close", 0.78):
+                        break
+                    time.sleep(0.20)
+                else:
+                    raise NavigationError("已点击主页公告右上角 X，但公告未关闭；已停止导航。")
+                continue
+            # Once an overlay was closed, give the home screen one settled
+            # frame before the menu is opened.  If no overlay appears, do not
+            # make every scan artificially slow.
+            if closed:
+                return
+            time.sleep(0.20)
+
     def _open_menu(self) -> None:
+        # A prior scan may have stopped with the FGO menu still expanded.
+        # Reusing it prevents the next tap from accidentally selecting the
+        # menu item underneath the fixed menu coordinate.
+        self._dismiss_home_overlays()
+        if self._is_visible("nav_main_menu"):
+            self.report("菜单已展开，复用当前菜单…")
+            return
         self._tap_then_wait(self._MENU, "nav_main_menu", "打开菜单…")
 
     def _open_enhance(self) -> None:
@@ -116,24 +219,40 @@ class FgoScanNavigator:
         self._tap_then_wait(self._MENU_ENHANCE, "nav_enhance_home", "进入强化…")
 
     def _open_materials(self) -> None:
+        # The user may have just opened Personal Space themselves.  This is a
+        # valid starting point, so do not close it and accidentally tap a
+        # different main-menu entry.
+        if self._is_visible("nav_my_room", 0.76):
+            self._tap_then_wait(self._MY_ROOM_ITEMS, "nav_item_list", "打开道具一览…")
+            return
         self._open_menu()
         self._tap_then_wait(self._MENU_MY_ROOM, "nav_my_room", "进入个人空间…")
         self._tap_then_wait(self._MY_ROOM_ITEMS, "nav_item_list", "打开道具一览…")
 
     def _open_servants(self) -> None:
+        if self._is_visible("nav_servant_stage", self._threshold_for("nav_servant_stage")):
+            self._tap_then_wait((245, 480), "nav_servant_list", "打开从者扫描列表…")
+            return
         self._open_enhance()
         self._tap_then_wait(self._ENHANCE_SERVANT, "nav_servant_stage", "打开从者强化…")
-        # The ordinary servant inventory is reached via My Room rather than
-        # selecting a servant for an enhancement.  This route is deliberately
-        # kept separate until the exact in-client entry is calibrated.
-        raise NavigationError("从者一览入口尚未校准；材料、礼装、普通技能与追加技能可自动导航。")
+        # The selectable servant panel occupies the left third of this page;
+        # the generic skill/CE selector coordinate is on a blank area here.
+        self._tap_then_wait((245, 480), "nav_servant_list", "打开从者扫描列表…")
 
     def _open_skill_list(self) -> None:
+        if self._is_visible("nav_skill_stage"):
+            self._tap_then_wait(self._SELECT_LIST, "nav_skill_list", "打开技能扫描列表…")
+            return
         self._open_enhance()
         self._tap_then_wait(self._ENHANCE_SKILLS, "nav_skill_stage", "打开从者技能强化…")
         self._tap_then_wait(self._SELECT_LIST, "nav_skill_list", "打开技能扫描列表…")
 
     def _open_craft_essence_list(self) -> None:
+        if self._is_visible("nav_craft_essence_stage"):
+            self._tap_then_wait(
+                self._SELECT_LIST, "nav_craft_essence_list", "打开礼装扫描列表…"
+            )
+            return
         self._open_enhance()
         self._tap_then_wait(
             self._ENHANCE_CRAFT_ESSENCE,

@@ -11,8 +11,12 @@ roster_scan:
   portrait_crop: [0.050, 0.020, 0.860, 0.840]
   # The white current/max number at the top-right of each complete servant card.
   level_crop: [0.250, 0.070, 0.700, 0.160]
-  screen_template: assets/templates/servant_inventory.png
-  screen_threshold: 0.78
+  # Both Spirit Origin List and the read-only servant picker opened by
+  # Menu → Enhance → Servant Enhance are valid inventory views.  The picker
+  # is the route used by automatic navigation, so its stable header is the
+  # production page anchor.
+  screen_template: assets/templates/nav_servant_list.png
+  screen_threshold: 0.70
   auto_confirm_threshold: 0.90
   servant_tab_rgb: [195, 43, 29]
   servant_tab_min_ratio: 0.015

@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from collections.abc import Callable
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -120,7 +121,7 @@ class MaterialSnapshot:
 
 
 class MaterialCatalogSync:
-    """Build a private icon catalog only for the materials in the chosen goals.
+    """Build a private FGO item catalogue from Mooncell's complete item list.
 
     Material images are fetched from Mooncell's public page and cached under
     `.fgo-assistant/` by the caller. No account screenshot or inventory value is
@@ -163,7 +164,13 @@ class MaterialCatalogSync:
             ready.append(output)
         return tuple(ready)
 
-    MATERIAL_CATEGORIES = ("分类:灵基再临素材", "分类:技能强化素材")
+    # Mooncell's top-level item category is the canonical complete index for
+    # the in-game "持有道具一览".  The former two-category subset omitted
+    # normal items such as apples, prisms, event/utility items and new item
+    # types which can appear before ordinary ascension materials in FGO.
+    # Keeping a single source also prevents different subcategory memberships
+    # from silently deciding which visible cards count as inventory.
+    MATERIAL_CATEGORIES = ("分类:道具",)
 
     @staticmethod
     def ready_catalog(catalog_dir: Path) -> tuple[list[str], list[str]]:
@@ -176,9 +183,16 @@ class MaterialCatalogSync:
         try:
             raw = json.loads((catalog_dir / "catalog.json").read_text(encoding="utf-8"))
             materials = [str(name) for name in raw.get("materials", []) if str(name).strip()]
+            expected = [str(name) for name in raw.get("expected_materials", materials) if str(name).strip()]
         except (OSError, ValueError, TypeError):
             return [], []
-        missing = [name for name in materials if not (catalog_dir / f"{name}.png").is_file()]
+        # Version 2 manifests carry the complete source index.  A failed
+        # download must keep the catalogue unready instead of disappearing
+        # from the scan vocabulary and becoming an invisible false negative.
+        missing = list(dict.fromkeys(
+            [name for name in expected if name not in materials]
+            + [name for name in expected if not (catalog_dir / f"{name}.png").is_file()]
+        ))
         return materials, missing
 
     def _category_members(self, category: str) -> list[str]:
@@ -199,15 +213,49 @@ class MaterialCatalogSync:
             if not continuation:
                 return names
 
+    def _subcategories(self, category: str) -> list[str]:
+        """Return immediate public item subcategories from Mooncell."""
+        continuation: str | None = None
+        names: list[str] = []
+        while True:
+            parameters: dict[str, object] = {
+                "action": "query", "list": "categorymembers", "cmtitle": category,
+                "cmnamespace": 14, "cmtype": "subcat", "cmlimit": 200,
+            }
+            if continuation:
+                parameters["cmcontinue"] = continuation
+            data = self.mooncell._get(parameters)
+            if data.get("error"):
+                raise MooncellError(
+                    f"Mooncell 材料分类读取失败：{data['error'].get('info', category)}"
+                )
+            names.extend(str(item["title"]) for item in data.get("query", {}).get("categorymembers", []))
+            continuation = data.get("continue", {}).get("cmcontinue")
+            if not continuation:
+                return names
+
+    def _complete_item_index(self) -> list[str]:
+        """Walk Mooncell's item category tree, including event and utility items.
+
+        The top-level category contains direct pages *and* nested groups.  The
+        former direct-only lookup made event items look like unrelated
+        ascension materials during a live inventory scan.
+        """
+        queued = list(self.MATERIAL_CATEGORIES)
+        visited: set[str] = set()
+        names: list[str] = []
+        while queued:
+            category = queued.pop(0)
+            if category in visited:
+                continue
+            visited.add(category)
+            names.extend(self._category_members(category))
+            queued.extend(child for child in self._subcategories(category) if child not in visited)
+        return list(dict.fromkeys(names))
+
     def sync_all(self, progress=None) -> tuple[Path, ...]:
-        """Sync only official ascension and skill materials from Mooncell."""
-        names = list(
-            dict.fromkeys(
-                name
-                for category in self.MATERIAL_CATEGORIES
-                for name in self._category_members(category)
-            )
-        )
+        """Synchronise every entry in Mooncell's public FGO item index."""
+        names = self._complete_item_index()
         self.catalog_dir.mkdir(parents=True, exist_ok=True)
         # An old broad-item cache may contain mojibake/non-material names.  Do not
         # reuse it: every current member is fetched and the manifest is replaced.
@@ -228,7 +276,17 @@ class MaterialCatalogSync:
             if progress:
                 progress(index, len(names), name)
         (self.catalog_dir / "catalog.json").write_text(
-            json.dumps({"schema_version": 1, "materials": [path.stem for path in ready]}, ensure_ascii=False, indent=2), encoding="utf-8"
+            json.dumps(
+                {
+                    "schema_version": 2,
+                    "source_categories": list(self.MATERIAL_CATEGORIES),
+                    "expected_materials": names,
+                    "materials": [path.stem for path in ready],
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
         )
         return tuple(ready)
 
@@ -241,12 +299,15 @@ class DigitReader:
     through ``9.png``.  Otherwise it remains unknown for user review.
     """
 
-    def __init__(self, catalog_dir: Path, threshold: float = 0.72) -> None:
+    def __init__(
+        self, catalog_dir: Path, threshold: float = 0.72, *, require_full_catalog: bool = True
+    ) -> None:
         self.catalog_dir = catalog_dir
         self.threshold = threshold
+        self.require_full_catalog = require_full_catalog
 
-    def _catalog(self) -> dict[str, np.ndarray]:
-        entries: dict[str, np.ndarray] = {}
+    def _catalog(self) -> dict[str, list[np.ndarray]]:
+        entries: dict[str, list[np.ndarray]] = {}
         for digit in "0123456789":
             image = _read_image(self.catalog_dir / f"{digit}.png", cv2.IMREAD_GRAYSCALE)
             if image is not None:
@@ -261,7 +322,7 @@ class DigitReader:
 
     def read(self, image: np.ndarray) -> tuple[int | None, float]:
         catalog = self._catalog()
-        if len(catalog) != 10:
+        if not catalog or (self.require_full_catalog and len(catalog) != 10):
             return None, 0.0
         binary = self._binary(image)
         contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -306,18 +367,24 @@ class MaterialScanner:
         icon_threshold: float = 0.82,
     ) -> None:
         self.catalog_dir = catalog_dir
-        self.digit_reader = DigitReader(digit_catalog_dir)
+        # Material counts can learn their own glyphs from user-confirmed
+        # values.  A partial local catalogue is useful immediately; unknown
+        # digits still remain unconfirmed rather than being guessed.
+        self.digit_reader = DigitReader(digit_catalog_dir, require_full_catalog=False)
         self.review_dir = review_dir
         self.icon_threshold = icon_threshold
+        self._match_matrices: dict[int, tuple[list[str], np.ndarray]] = {}
 
     @property
     def _confirmations_path(self) -> Path:
         return self.review_dir / "confirmations.json"
 
-    def _confirmations(self) -> dict[str, dict[str, Any]]:
+    def _confirmations(
+        self, catalog: dict[str, list[np.ndarray]] | None = None
+    ) -> dict[str, dict[str, Any]]:
         try:
             raw = json.loads(self._confirmations_path.read_text(encoding="utf-8"))
-            known = set(self._catalog())
+            known = set(catalog if catalog is not None else self._catalog())
             return {
                 str(key): value
                 for key, value in raw.items()
@@ -331,7 +398,7 @@ class MaterialScanner:
         resized = cv2.resize(image, (16, 16), interpolation=cv2.INTER_AREA)
         return hashlib.sha256(resized.tobytes()).hexdigest()[:16]
 
-    def _catalog(self) -> dict[str, np.ndarray]:
+    def _catalog(self) -> dict[str, list[np.ndarray]]:
         entries: dict[str, np.ndarray] = {}
         try:
             manifest = json.loads((self.catalog_dir / "catalog.json").read_text(encoding="utf-8"))
@@ -342,21 +409,54 @@ class MaterialScanner:
             path = self.catalog_dir / f"{name}.png"
             image = _read_image(path, cv2.IMREAD_GRAYSCALE)
             if image is not None:
-                entries[name] = image
+                entries[name] = [image]
+        learned_path = self.review_dir / "confirmed" / "catalog.json"
+        try:
+            learned = json.loads(learned_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError):
+            learned = {"samples": []}
+        for entry in learned.get("samples", []):
+            if not isinstance(entry, dict):
+                continue
+            material, relative = entry.get("material"), entry.get("sample")
+            if not isinstance(material, str) or not isinstance(relative, str):
+                continue
+            image = _read_image(self.review_dir / relative, cv2.IMREAD_GRAYSCALE)
+            if image is not None:
+                entries.setdefault(material, []).append(image)
         return entries
 
-    def _match(self, crop: np.ndarray, catalog: dict[str, np.ndarray]) -> tuple[str | None, float]:
+    def _match(self, crop: np.ndarray, catalog: dict[str, list[np.ndarray]]) -> tuple[str | None, float]:
         if not catalog:
             return None, 0.0
         gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-        normalized = cv2.resize(gray, (96, 96), interpolation=cv2.INTER_AREA)
-        best_name, best_score = None, -1.0
-        for material, template in catalog.items():
-            resized = cv2.resize(template, (96, 96), interpolation=cv2.INTER_AREA)
-            score = float(cv2.matchTemplate(normalized, resized, cv2.TM_CCOEFF_NORMED)[0, 0])
-            if score > best_score:
-                best_name, best_score = material, score
-        return best_name, best_score
+        vector = cv2.resize(gray, (96, 96), interpolation=cv2.INTER_AREA).astype(np.float32).reshape(-1)
+        vector -= vector.mean()
+        magnitude = float(np.linalg.norm(vector))
+        if magnitude <= 1e-6:
+            return None, 0.0
+        vector /= magnitude
+        cache_key = id(catalog)
+        cached = self._match_matrices.get(cache_key)
+        if cached is None:
+            names: list[str] = []
+            rows: list[np.ndarray] = []
+            for material, templates in catalog.items():
+                for template in templates:
+                    row = cv2.resize(template, (96, 96), interpolation=cv2.INTER_AREA).astype(np.float32).reshape(-1)
+                    row -= row.mean()
+                    norm = float(np.linalg.norm(row))
+                    if norm > 1e-6:
+                        rows.append(row / norm)
+                        names.append(material)
+            if not rows:
+                return None, 0.0
+            cached = (names, np.stack(rows))
+            self._match_matrices = {cache_key: cached}
+        names, matrix = cached
+        scores = matrix @ vector
+        index = int(np.argmax(scores))
+        return names[index], float(scores[index])
 
     @staticmethod
     def _looks_like_material_inventory(screen: np.ndarray, layout: MaterialScanLayout) -> bool:
@@ -379,12 +479,19 @@ class MaterialScanner:
         occupied = (gray.std(axis=1) > 14).mean()
         return float(edges.mean()) > 7.0 and float(occupied) > 0.55
 
-    def scan_visible(self, screen: np.ndarray, layout: MaterialScanLayout) -> list[MaterialHit]:
+    def scan_visible(
+        self,
+        screen: np.ndarray,
+        layout: MaterialScanLayout,
+        *,
+        catalog: dict[str, list[np.ndarray]] | None = None,
+        confirmations: dict[str, dict[str, Any]] | None = None,
+    ) -> list[MaterialHit]:
         height, width = screen.shape[:2]
         x, y, grid_width, grid_height = layout.grid.pixels(width, height)
         cell_width, cell_height = grid_width // layout.columns, grid_height // layout.rows
-        catalog = self._catalog()
-        confirmations = self._confirmations()
+        catalog = catalog if catalog is not None else self._catalog()
+        confirmations = confirmations if confirmations is not None else self._confirmations(catalog)
         icons_dir = self.review_dir / "icons"
         icons_dir.mkdir(parents=True, exist_ok=True)
         hits: list[MaterialHit] = []
@@ -416,6 +523,10 @@ class MaterialScanner:
                     quantity, quantity_confidence = int(confirmed["quantity"]), 1.0
                 if material is None or quantity is None:
                     cv2.imwrite(str(icons_dir / f"{fingerprint}.png"), icon)
+                if quantity is None:
+                    numbers_dir = self.review_dir / "numbers"
+                    numbers_dir.mkdir(parents=True, exist_ok=True)
+                    cv2.imwrite(str(numbers_dir / f"{fingerprint}.png"), quantity_crop)
                 hits.append(
                     MaterialHit(
                         row,
@@ -440,12 +551,15 @@ class MaterialScanner:
         scroll: bool = False,
         inventory_confirmed_complete: bool = False,
         stop_event: threading.Event | None = None,
+        progress: Callable[[int, int, int, int], None] | None = None,
     ) -> tuple[MaterialSnapshot, Path]:
         if pages < 1:
             raise ValueError("扫描页数至少为 1。")
         if pages > 1 and not scroll:
             raise ValueError("多页材料扫描会滑动列表；请显式启用 scroll。")
         serial = adb.ensure_ready()
+        catalog = self._catalog()
+        confirmations = self._confirmations(catalog)
         seen_pages: set[bytes] = set()
         hits: list[MaterialHit] = []
         dimensions = (0, 0)
@@ -464,8 +578,23 @@ class MaterialScanner:
             if key in seen_pages:
                 break
             seen_pages.add(key)
-            hits.extend(self.scan_visible(screen, layout))
+            hits.extend(self.scan_visible(screen, layout, catalog=catalog, confirmations=confirmations))
             scanned_pages += 1
+            # Keep the useful portion of a long scan.  If the emulator closes
+            # or the user stops mid-run, reopening the app can still show and
+            # review every page that has already been read.
+            MaterialSnapshot(
+                created_at=datetime.now(UTC).isoformat(),
+                serial=serial,
+                width=dimensions[0],
+                height=dimensions[1],
+                pages_scanned=scanned_pages,
+                inventory_confirmed_complete=False,
+                hits=tuple(hits),
+            ).save(cache_path)
+            if progress:
+                pending = sum(hit.material is None or hit.quantity is None for hit in hits)
+                progress(scanned_pages, pages, len(hits), pending)
             if page == pages - 1:
                 break
             adb.swipe(
